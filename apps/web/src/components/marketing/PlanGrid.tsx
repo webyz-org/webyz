@@ -108,6 +108,13 @@ export default function PlanGrid({
                   <Ico name="check" className="h-3.5 w-3.5 shrink-0 text-success" />
                   {retention(e.retention_days)} of history
                 </li>
+                {e.uptime_monitors > 0 && (
+                  <li className="flex items-center gap-2.5">
+                    <Ico name="check" className="h-3.5 w-3.5 shrink-0 text-success" />
+                    {plural(e.uptime_monitors, "uptime monitor", "uptime monitors")}, checked every{" "}
+                    {e.uptime_checks_per_hour >= 60 ? "minute" : `${Math.round(60 / e.uptime_checks_per_hour)} minutes`}
+                  </li>
+                )}
                 <li className="flex items-center gap-2.5">
                   <Ico name="check" className="h-3.5 w-3.5 shrink-0 text-success" />
                   {plan.overagePricePer1k === null

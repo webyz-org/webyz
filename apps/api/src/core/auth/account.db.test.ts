@@ -116,8 +116,8 @@ test("delete: removes the row and everything under it, purges ClickHouse, leaves
   assert.equal(await prisma.apiKey.count({ where: { id: key.id } }), 0);
   assert.equal(await prisma.subscription.count({ where: { userId: user.id } }), 0);
 
-  // events, sessions, event_data, hourly_aggregates and imported_stats, each by website_id.
-  assert.equal(ch.commands.length, 5);
+  // events, sessions, event_data, hourly_aggregates, imported_stats and uptime_checks, each by website_id.
+  assert.equal(ch.commands.length, 6);
   assert.ok(ch.commands.every((q) => q.includes("DELETE WHERE website_id")));
   assert.ok(ch.commands.some((q) => q.includes("imported_stats")));
 

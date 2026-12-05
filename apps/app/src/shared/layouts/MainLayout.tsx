@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router";
 import {
+  Activity,
   Check,
   ChevronDown,
   CreditCard,
@@ -92,6 +93,7 @@ export default function MainLayout() {
         { name: "Realtime", to: `${siteBase}/realtime`, icon: Radio },
         ...(included("journeys") ? [{ name: "Journeys", to: `${siteBase}/journeys`, icon: Route }] : []),
         { name: "Goals", to: `${siteBase}/conversions`, icon: Target },
+        { name: "Uptime", to: `${siteBase}/uptime`, icon: Activity },
       ]
     : [];
 

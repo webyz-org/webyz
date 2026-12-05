@@ -85,6 +85,13 @@ export default function PlanGrid({
                 <Row>{formatCount(e.events_per_period)} events / month</Row>
                 <Row>{`${e.sites} website${e.sites === 1 ? "" : "s"}`}</Row>
                 <Row>{e.retention_days} days of history</Row>
+                {e.uptime_monitors > 0 && (
+                  <Row>
+                    {`${e.uptime_monitors} uptime monitor${e.uptime_monitors === 1 ? "" : "s"}, checked every ${
+                      e.uptime_checks_per_hour >= 60 ? "minute" : `${Math.round(60 / e.uptime_checks_per_hour)} minutes`
+                    }`}
+                  </Row>
+                )}
                 <Row>
                   {plan.overagePricePer1k === null
                     ? "Pauses at the limit, never a bill"

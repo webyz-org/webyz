@@ -34,6 +34,8 @@ export const LIMIT_LABELS: Record<LimitKey, string> = {
   events_per_period: "events per month",
   retention_days: "days of history",
   team_members: "team members",
+  uptime_monitors: "uptime monitors",
+  uptime_checks_per_hour: "uptime checks per hour",
 };
 
 /**

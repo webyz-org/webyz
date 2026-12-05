@@ -47,6 +47,13 @@ Every setting is an environment variable. The API reads `apps/api/.env` in devel
 | `REFERRER_SPAM_LISTS` | the Matomo referrer spam list | Domains whose fabricated referrals exist only to appear in your Sources card. A request whose referrer is one of them, or a subdomain, is dropped. Same job, `apps/api/geo/referrer-spam.txt`; `off` disables it. For every list variable an empty value means the default, because the compose files pass unset variables through as empty strings |
 | `BOT_CLUSTER_FILTER` | `on` | Behavioural filter. Every five minutes the `detect-scripted-traffic` job looks at the last hour of sessions per site, grouped by screen size, browser and language, and flags a group of at least 50 visits from at least 20 visitors when 95% or more are single-pageview visits and not one reported engagement (people switch tabs and scroll; scripts do not). Requests matching a flagged group are dropped for 24 hours. A site is only examined once at least 30 of its sessions in that hour carry engagement, which proves its tracker is current, so a site still on an older cached tracker is never judged. `off` disables detection and the check |
 
+### Uptime monitoring
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `UPTIME_CHECKS` | `on` | The `uptime-checks` job runs every minute in the API process and requests the monitors that are due ([guide](uptime.md)). `off` stops it; monitors and their history stay as they are. |
+| `UPTIME_CANARY_URLS` | `https://www.cloudflare.com/`, `https://www.google.com/generate_204` | Checks run from this one server, so when a check fails the job first requests these hosts. If none answers, the fault is this server's network: the round's failures are discarded and nobody is emailed. Comma-separated; `off` skips the cross-check. The requests carry no customer data. |
+
 ### Email
 
 | Variable | Default | Notes |

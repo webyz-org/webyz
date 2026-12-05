@@ -1,5 +1,6 @@
 import type { AppContext } from "../../../lib/context.js";
 import {
+  isValidEntitlements,
   parseEntitlements,
   type Entitlements,
   type FeatureKey,
@@ -45,7 +46,11 @@ export const getEntitlements = async (
   const cached = await ctx.redis.get(key).catch(() => null);
   if (cached) {
     try {
-      return JSON.parse(cached) as ResolvedEntitlements;
+      const parsed = JSON.parse(cached) as ResolvedEntitlements;
+      // A copy cached by a release that knew fewer entitlement keys would
+      // answer `undefined` for a new limit, and a comparison with undefined
+      // enforces nothing. Only a complete copy is served.
+      if (isValidEntitlements(parsed.entitlements)) return parsed;
     } catch {
       // fall through to the database
     }

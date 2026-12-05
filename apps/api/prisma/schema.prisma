@@ -162,6 +162,7 @@ model Website {
   segments      Segment[]
   emailReports  EmailReport[]
   trafficAlert  TrafficAlert?
+  uptimeMonitors UptimeMonitor[]
   members       WebsiteMember[]
   invitations   WebsiteInvitation[]
   imports       SiteImport[]
@@ -689,6 +690,79 @@ model TrafficAlert {
   website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
 
   @@map("traffic_alerts")
+}
+
+enum UptimeStatus {
+  /// Created, not yet checked.
+  PENDING
+  UP
+  /// `failureThreshold` checks in a row failed; an incident is open.
+  DOWN
+}
+
+/// An uptime monitor: one URL checked on an interval from this server
+/// (core/uptime). The configuration and the current state live here; each
+/// check's result is a row in ClickHouse `uptime_checks`. An account's
+/// monitors are capped by the owner's plan (`uptime_monitors`), counted across
+/// all its sites.
+model UptimeMonitor {
+  id        String @id @default(uuid())
+  websiteId String @map("website_id")
+  name      String
+  url       String
+  /// GET or HEAD.
+  method    String @default("GET")
+
+  intervalSeconds  Int      @map("interval_seconds")
+  timeoutMs        Int      @default(10000) @map("timeout_ms")
+  /// A response slower than this is recorded as degraded. Null means never.
+  degradedMs       Int?     @map("degraded_ms")
+  /// Failed checks in a row before the monitor is down and alerts go out.
+  failureThreshold Int      @default(2) @map("failure_threshold")
+  /// Who is emailed when it goes down and when it recovers. May be empty.
+  recipients       String[]
+  paused           Boolean  @default(false)
+
+  status              UptimeStatus @default(PENDING)
+  consecutiveFailures Int          @default(0) @map("consecutive_failures")
+  /// Start of the current run of failures; becomes the incident's start.
+  failingSince        DateTime?    @map("failing_since") @db.Timestamptz(6)
+  lastCheckedAt       DateTime?    @map("last_checked_at") @db.Timestamptz(6)
+  /// up, degraded or down: the last check alone, where `status` is the
+  /// confirmed state.
+  lastResult          String?      @map("last_result")
+  lastStatusCode      Int?         @map("last_status_code")
+  lastResponseMs      Int?         @map("last_response_ms")
+  lastError           String?      @map("last_error")
+  /// The scheduler runs monitors whose time has come (cron uptime-checks).
+  nextCheckAt         DateTime     @default(now()) @map("next_check_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  website   Website          @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  incidents UptimeIncident[]
+
+  @@index([websiteId])
+  @@index([paused, nextCheckAt])
+  @@map("uptime_monitors")
+}
+
+/// One confirmed outage of a monitor, from the first failed check of the run
+/// to the first good one. `resolvedAt` null means it is still down.
+model UptimeIncident {
+  id         String    @id @default(uuid())
+  monitorId  String    @map("monitor_id")
+  startedAt  DateTime  @map("started_at") @db.Timestamptz(6)
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
+  /// What the check saw when the outage was confirmed ("HTTP 503", "Timed out after 10 s").
+  cause      String
+  statusCode Int?      @map("status_code")
+
+  monitor UptimeMonitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, startedAt])
+  @@map("uptime_incidents")
 }
 
 enum WebsiteRole {

@@ -174,3 +174,13 @@ export const exportNotFound = () =>
     code: "EXPORT_NOT_FOUND",
     statusCode: 404,
   });
+
+// ─── Uptime monitoring ────────────────────────────────────────────────────────
+
+export const uptimeMonitorLimit = (input: { planName: string; limit: number; used: number }) =>
+  createAppError(
+    input.limit === 0
+      ? `Uptime monitoring is not included in the ${input.planName} plan. Upgrade to use it.`
+      : `The ${input.planName} plan allows ${input.limit} uptime monitor${input.limit === 1 ? "" : "s"} across your sites. Upgrade to add more.`,
+    { code: "UPTIME_MONITOR_LIMIT", statusCode: 403, details: { limit: input.limit, used: input.used } },
+  );

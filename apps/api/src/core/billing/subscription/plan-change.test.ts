@@ -27,6 +27,8 @@ test("entitlement diff lists changed limits and gained or lost features with lab
       ["events_per_period", 1_000_000, 20_000],
       ["retention_days", 730, 90],
       ["team_members", 5, 1],
+      ["uptime_monitors", 20, 1],
+      ["uptime_checks_per_hour", 60, 12],
     ],
   );
   assert.deepEqual(down.featuresLost.map((f) => f.key).sort(), ["api_access", "exports", "funnels", "journeys", "search_console"].sort());

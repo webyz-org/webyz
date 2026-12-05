@@ -16,12 +16,18 @@ export const EntitlementsSchema = Type.Object(
     events_per_period: Type.Integer({ minimum: 0 }),
     retention_days: Type.Integer({ minimum: 1 }),
     team_members: Type.Integer({ minimum: 1 }),
+    // Uptime monitoring (core/uptime): how many monitors an account may run
+    // across all its sites, and how often each may check. The frequency is
+    // written as checks per hour so that, like every other limit, a higher
+    // number is the better plan; the shortest interval is 3600 / this.
+    uptime_monitors: Type.Integer({ minimum: 0 }),
+    uptime_checks_per_hour: Type.Integer({ minimum: 1, maximum: 60 }),
 
     // Features. Enforced at the API by `requireEntitlement` (see
     // entitlements/entitlement.guard.ts): funnels, journeys, search_console,
     // exports (the CSV export endpoint) and api_access (bearer API keys, checked
     // on creation and on every use in core/auth/api-keys.service.ts).
-    // team_members is not enforceable yet because no team model exists.
+    // team_members is enforced by inviteMember (core/website/members.service.ts).
     // realtime, goals, public_dashboards and custom_events are true on every
     // plan today and are not gated.
     realtime: Type.Boolean(),
@@ -39,7 +45,13 @@ export const EntitlementsSchema = Type.Object(
 
 export type Entitlements = Static<typeof EntitlementsSchema>;
 
-export type LimitKey = "sites" | "events_per_period" | "retention_days" | "team_members";
+export type LimitKey =
+  | "sites"
+  | "events_per_period"
+  | "retention_days"
+  | "team_members"
+  | "uptime_monitors"
+  | "uptime_checks_per_hour";
 export type FeatureKey = Exclude<keyof Entitlements, LimitKey>;
 
 /**
@@ -51,6 +63,8 @@ export const MINIMAL_ENTITLEMENTS: Entitlements = {
   events_per_period: 0,
   retention_days: 30,
   team_members: 1,
+  uptime_monitors: 0,
+  uptime_checks_per_hour: 1,
   realtime: false,
   goals: false,
   funnels: false,

@@ -6,6 +6,8 @@ export type Entitlements = {
   events_per_period: number;
   retention_days: number;
   team_members: number;
+  uptime_monitors: number;
+  uptime_checks_per_hour: number;
   realtime: boolean;
   goals: boolean;
   funnels: boolean;

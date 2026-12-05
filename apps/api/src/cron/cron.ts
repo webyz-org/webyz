@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 
 import { redis } from "../lib/redis.js";
-import { BILLING_ENABLED, BOT_CLUSTER_FILTER, NODE_ENV } from "../config/env.js";
+import { BILLING_ENABLED, BOT_CLUSTER_FILTER, NODE_ENV, UPTIME_CHECKS } from "../config/env.js";
 import { syncUsageJob } from "./sync-usage.job.js";
 import { chargeOverageJob } from "./charge-overage.job.js";
 import { applyPlanChangesJob } from "./apply-plan-changes.job.js";
@@ -14,6 +14,7 @@ import { trialsJob } from "./trials.job.js";
 import { emailReportsJob } from "./email-reports.job.js";
 import { trafficAlertsJob } from "./traffic-alerts.job.js";
 import { siteImportsJob } from "./site-imports.job.js";
+import { uptimeChecksJob } from "./uptime-checks.job.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -148,6 +149,15 @@ const jobs = (): Job[] => [
     run: siteImportsJob,
     enabled: true,
   },
+  {
+    // Uptime monitors whose time has come (core/uptime/runner.service.ts).
+    // A minute is the shortest interval a monitor can have.
+    name: "uptime-checks",
+    everyMs: MINUTE,
+    delayMs: 20_000,
+    run: uptimeChecksJob,
+    enabled: UPTIME_CHECKS,
+  },
 ];
 
 /** Only one instance may run a given job in a given window. */
@@ -182,7 +192,10 @@ export const registerCron = (app: FastifyInstance) => {
 
     const tick = async () => {
       // Lock slightly shorter than the interval so the next window is free.
-      const ttl = Math.max(60, Math.floor((job.everyMs / 1000) * 0.9));
+      // The floor has to stay under a minute: at 60 seconds a minute job's
+      // lock was often still there, milliseconds from expiry, when its next
+      // tick came, and that minute's run was lost.
+      const ttl = Math.max(30, Math.floor((job.everyMs / 1000) * 0.9));
       try {
         await withLock(job.name, ttl, job.run);
       } catch (err) {

@@ -648,3 +648,56 @@ export const exportReadyEmail = (
       button(data.settingsUrl, "Go to the download"),
   ),
 });
+
+const manageLink = (href: string, label: string) =>
+  `<p style="margin:0;font-size:12px;color:#9ca3af"><a href="${href}" style="color:#6b7280">${label}</a></p>`;
+
+export const monitorDownEmail = (
+  to: string,
+  data: { name: string; url: string; domain: string; cause: string; since: string; uptimeUrl: string },
+): EmailMessage => ({
+  to,
+  subject: `Down: ${data.name} (${data.domain})`,
+  text: [
+    `${data.name} is down.`,
+    "",
+    `URL: ${data.url}`,
+    `What the check saw: ${data.cause}`,
+    `Failing since: ${data.since}`,
+    "",
+    `Details: ${data.uptimeUrl}`,
+    "",
+    "You will get one more email when it recovers, and nothing in between.",
+  ].join("\n"),
+  html: layout(
+    `${escapeHtml(data.name)} is down`,
+    paragraph(`<strong>${escapeHtml(data.url)}</strong> stopped answering.`) +
+      paragraph(`What the check saw: <strong>${escapeHtml(data.cause)}</strong><br>Failing since: ${escapeHtml(data.since)}`) +
+      button(data.uptimeUrl, "Open uptime") +
+      paragraph("You will get one more email when it recovers, and nothing in between.") +
+      manageLink(data.uptimeUrl, "Manage this monitor"),
+  ),
+});
+
+export const monitorRecoveredEmail = (
+  to: string,
+  data: { name: string; url: string; domain: string; duration: string; uptimeUrl: string },
+): EmailMessage => ({
+  to,
+  subject: `Recovered: ${data.name} (${data.domain}), down for ${data.duration}`,
+  text: [
+    `${data.name} is back up.`,
+    "",
+    `URL: ${data.url}`,
+    `It was down for ${data.duration}.`,
+    "",
+    `Details: ${data.uptimeUrl}`,
+  ].join("\n"),
+  html: layout(
+    `${escapeHtml(data.name)} is back up`,
+    paragraph(`<strong>${escapeHtml(data.url)}</strong> is answering again.`) +
+      paragraph(`It was down for <strong>${escapeHtml(data.duration)}</strong>.`) +
+      button(data.uptimeUrl, "Open uptime") +
+      manageLink(data.uptimeUrl, "Manage this monitor"),
+  ),
+});

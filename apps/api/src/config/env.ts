@@ -217,3 +217,17 @@ export const EMAIL_VERIFICATION_TTL_HOURS = Number(process.env.EMAIL_VERIFICATIO
 export const PASSWORD_RESET_TTL_MINUTES = Number(
   process.env.PASSWORD_RESET_TTL_MINUTES ?? 30,
 );
+
+/**
+ * Uptime monitoring (core/uptime). Checks run from this one server, so a
+ * network problem here would read as every monitored site being down. When a
+ * check fails the scheduler first asks these well-known hosts; if none of
+ * them answers either, the fault is ours and the tick records nothing and
+ * alerts nobody. `off` disables the cross-check.
+ */
+export const UPTIME_CANARY_URLS = listEnv(process.env.UPTIME_CANARY_URLS, [
+  "https://www.cloudflare.com/",
+  "https://www.google.com/generate_204",
+]);
+/** `off` stops the uptime scheduler; monitors stay as they are. */
+export const UPTIME_CHECKS = (process.env.UPTIME_CHECKS ?? "on").trim().toLowerCase() !== "off";
