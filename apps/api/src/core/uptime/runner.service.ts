@@ -72,8 +72,20 @@ const canariesAnswer = async (probe: Probe): Promise<boolean> => {
 
 const localTime = (date: Date, timezone: string) => {
   try {
-    const text = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(date);
-    return `${text} (${timezone})`;
+    // The offset, not the zone id: a site can carry a legacy id such as
+    // Asia/Calcutta, and "GMT+5:30" reads the same to everyone.
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZoneName: "short",
+    }).formatToParts(date);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("day")} ${part("month")} ${part("year")}, ${part("hour")}:${part("minute")} (${part("timeZoneName")})`;
   } catch {
     return date.toISOString();
   }

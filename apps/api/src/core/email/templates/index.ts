@@ -671,7 +671,7 @@ export const monitorDownEmail = (
   ].join("\n"),
   html: layout(
     `${escapeHtml(data.name)} is down`,
-    paragraph(`<strong>${escapeHtml(data.url)}</strong> stopped answering.`) +
+    paragraph(`<strong>${escapeHtml(data.url)}</strong> is failing its check.`) +
       paragraph(`What the check saw: <strong>${escapeHtml(data.cause)}</strong><br>Failing since: ${escapeHtml(data.since)}`) +
       button(data.uptimeUrl, "Open uptime") +
       paragraph("You will get one more email when it recovers, and nothing in between.") +
