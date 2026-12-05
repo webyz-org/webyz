@@ -19,12 +19,12 @@ test("the floor is local midnight `retention_days` days before today, in the sit
   assert.equal(retentionFloor({ retentionDays: 90, timezone: "America/New_York", now: NOW }), sec("2026-06-08T04:00:00Z"));
 });
 
-test("catalog retention: Free 90, Starter 365, Growth 730, Business 1095 days", () => {
+test("catalog retention: Free 90 days, Starter 2 years, Growth 3, Business 5", () => {
   const days = Object.fromEntries(PLAN_CATALOG.map((p) => [p.code, p.entitlements.retention_days]));
-  assert.deepEqual(days, { free: 90, starter: 365, growth: 730, business: 1095 });
-  assert.equal(retentionFloor({ retentionDays: days.starter, timezone: "UTC", now: NOW }), sec("2025-09-06T00:00:00Z"));
-  assert.equal(retentionFloor({ retentionDays: days.growth, timezone: "UTC", now: NOW }), sec("2024-09-06T00:00:00Z"));
-  assert.equal(retentionFloor({ retentionDays: days.business, timezone: "UTC", now: NOW }), sec("2023-09-07T00:00:00Z"));
+  assert.deepEqual(days, { free: 90, starter: 730, growth: 1095, business: 1825 });
+  assert.equal(retentionFloor({ retentionDays: days.starter, timezone: "UTC", now: NOW }), sec("2024-09-06T00:00:00Z"));
+  assert.equal(retentionFloor({ retentionDays: days.growth, timezone: "UTC", now: NOW }), sec("2023-09-07T00:00:00Z"));
+  assert.equal(retentionFloor({ retentionDays: days.business, timezone: "UTC", now: NOW }), sec("2021-09-07T00:00:00Z"));
 });
 
 test("a window inside retention is returned unchanged", () => {

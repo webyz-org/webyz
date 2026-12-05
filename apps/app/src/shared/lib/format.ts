@@ -8,6 +8,22 @@ export const formatCount = (value: number): string => {
 };
 
 /** Seconds -> "3m 20s" */
+/**
+ * A plan's count limit as text. The API keeps limits as integers and writes
+ * "unlimited" as a value at or above this (UNLIMITED in the API's
+ * entitlements.schema.ts): change the two together.
+ */
+export const UNLIMITED_LIMIT = 1_000_000;
+export const isUnlimited = (limit: number): boolean => limit >= UNLIMITED_LIMIT;
+export const formatLimit = (limit: number): string => (isUnlimited(limit) ? "Unlimited" : String(limit));
+
+/** Retention as the plan grid writes it: whole years when it is, else days. */
+export const formatRetention = (days: number): string => {
+  if (days % 365 !== 0) return `${days} days`;
+  const years = days / 365;
+  return `${years} year${years === 1 ? "" : "s"}`;
+};
+
 export const formatDuration = (seconds: number): string => {
   const total = Math.max(0, Math.round(seconds || 0));
   if (total < 60) return `${total}s`;

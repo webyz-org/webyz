@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 
 import { Button } from "../../../shared/components/ui/button";
 import { Card, CardContent } from "../../../shared/components/ui/card";
-import { formatCount, formatMoney } from "../../../shared/lib/format";
+import { formatCount, formatLimit, formatMoney, formatRetention } from "../../../shared/lib/format";
 import type { Plan } from "../types";
 
 const FEATURES: { key: keyof Plan["entitlements"]; label: string }[] = [
@@ -83,8 +83,9 @@ export default function PlanGrid({
 
               <ul className="flex-1 space-y-1.5 text-sm">
                 <Row>{formatCount(e.events_per_period)} events / month</Row>
-                <Row>{`${e.sites} website${e.sites === 1 ? "" : "s"}`}</Row>
-                <Row>{e.retention_days} days of history</Row>
+                <Row>{`${formatLimit(e.sites)} website${e.sites === 1 ? "" : "s"}`}</Row>
+                <Row>{`${formatLimit(e.team_members)} team seat${e.team_members === 1 ? "" : "s"}`}</Row>
+                <Row>{formatRetention(e.retention_days)} of history</Row>
                 {e.uptime_monitors > 0 && (
                   <Row>
                     {`${e.uptime_monitors} uptime monitor${e.uptime_monitors === 1 ? "" : "s"}, checked every ${

@@ -1,5 +1,5 @@
 import { SIGNUP_URL } from "../../config/site";
-import { compact, money, type Entitlements, type Plan } from "../../lib/plans";
+import { compact, isUnlimited, money, type Entitlements, type Plan } from "../../lib/plans";
 import { ButtonLink, Ico } from "./ui";
 
 /**
@@ -20,7 +20,8 @@ const FEATURE_ROWS: { key: keyof Entitlements; label: string }[] = [
   { key: "api_access", label: "API access" },
 ];
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) =>
+  isUnlimited(n) ? `Unlimited ${many}` : `${n} ${n === 1 ? one : many}`;
 
 const retention = (days: number) =>
   days % 365 === 0 ? plural(days / 365, "year", "years") : `${days} days`;
@@ -103,6 +104,10 @@ export default function PlanGrid({
                 <li className="flex items-center gap-2.5">
                   <Ico name="check" className="h-3.5 w-3.5 shrink-0 text-success" />
                   {plural(e.sites, "website", "websites")}
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Ico name="check" className="h-3.5 w-3.5 shrink-0 text-success" />
+                  {plural(e.team_members, "team seat", "team seats")}
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Ico name="check" className="h-3.5 w-3.5 shrink-0 text-success" />

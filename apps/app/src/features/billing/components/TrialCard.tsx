@@ -1,5 +1,5 @@
 import { Card, CardContent } from "../../../shared/components/ui/card";
-import { formatCount } from "../../../shared/lib/format";
+import { formatCount, isUnlimited } from "../../../shared/lib/format";
 import type { UsageSummary } from "../types";
 
 const longDate = (iso: string) =>
@@ -33,7 +33,7 @@ export default function TrialCard({ summary }: { summary: UsageSummary }) {
         </div>
         <p className="text-sm text-text-secondary">
           You have the full {trial.planName} plan until {longDate(trial.endsAt)}: {formatCount(summary.usage.includedEvents)}{" "}
-          events and up to {summary.sites.limit} website{summary.sites.limit === 1 ? "" : "s"}. No card, nothing charged.
+          events and {isUnlimited(summary.sites.limit) ? "unlimited websites" : `up to ${summary.sites.limit} website${summary.sites.limit === 1 ? "" : "s"}`}. No card, nothing charged.
         </p>
         <p className="text-sm text-text-muted">
           {trial.noPlanAfter

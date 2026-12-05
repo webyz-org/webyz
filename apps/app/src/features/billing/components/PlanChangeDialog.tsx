@@ -7,9 +7,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../shared/components/ui/dialog";
-import { formatCount, formatMoney } from "../../../shared/lib/format";
+import { formatCount, formatMoney, isUnlimited } from "../../../shared/lib/format";
 import { useChangePlan, useChangePreview } from "../hooks/useBilling";
 import type { Plan } from "../types";
+
+/** Only count limits can be unlimited; an events allowance of a million is a number. */
+const UNLIMITED_KEYS = new Set(["sites", "team_members"]);
+const limitText = (key: string, value: number) =>
+  UNLIMITED_KEYS.has(key) && isUnlimited(value) ? "Unlimited" : formatCount(value);
 
 const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
@@ -68,7 +73,7 @@ export default function PlanChangeDialog({
                   <li key={l.key} className="flex justify-between">
                     <span className="text-text-secondary">{l.label}</span>
                     <span className={"tabular-nums " + (l.to < l.from ? "text-warning" : "text-text-primary")}>
-                      {formatCount(l.from)} to {formatCount(l.to)}
+                      {limitText(l.key, l.from)} to {limitText(l.key, l.to)}
                     </span>
                   </li>
                 ))}

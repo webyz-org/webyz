@@ -736,8 +736,14 @@ sitemap and canonical URLs. First deployed
   midnight `retention_days` ago in the site's timezone and reports the cut in
   `meta.retention`; the top-stats comparison window is bounded the same way.
   `team_members` is enforced by `inviteMember` (owner's plan, owner included,
-  pending invitations count); the plan grids still omit it and can now list
-  it.
+  pending invitations count) and listed by both plan grids. Since 5 Dec 2026
+  every paid plan carries every feature and plans differ only in volume
+  (events, sites, seats, history, monitors); the gates still matter for the
+  Free row. A count limit of `UNLIMITED` (1,000,000, `entitlements.schema.ts`)
+  means unlimited (Business sites and seats): comparisons are unchanged, text
+  goes through `formatLimit` / `isUnlimited`, and both front ends carry the
+  same threshold (`apps/app` `shared/lib/format.ts`, `apps/web` `lib/plans.ts`).
+  Never apply it to `events_per_period`, where a million is a real number.
   The dashboard reads `plan.entitlements` from `GET /billing/usage`
   (`useEntitlements`, `FeatureGate`, `RetentionNotice`) only to hide and
   explain; it is not the security boundary.

@@ -12,6 +12,7 @@ import {
   useRevokeInvitation,
   useUpdateMemberRole,
 } from "../hooks/useTeam";
+import { isUnlimited } from "../../../shared/lib/format";
 import type { Member, WebsiteRole } from "../types";
 import type { Website } from "../../websites/types";
 
@@ -89,8 +90,9 @@ export default function TeamSettings({ site, currentUserId }: { site: Website; c
               {data && (
                 <>
                   {" "}
-                  {data.seats.used} of {data.seats.limit} seat{data.seats.limit === 1 ? "" : "s"} on the{" "}
-                  {data.seats.planName} plan in use, owner included.
+                  {isUnlimited(data.seats.limit)
+                    ? `${data.seats.used} seat${data.seats.used === 1 ? "" : "s"} in use, owner included. The ${data.seats.planName} plan has no seat limit.`
+                    : `${data.seats.used} of ${data.seats.limit} seat${data.seats.limit === 1 ? "" : "s"} on the ${data.seats.planName} plan in use, owner included.`}
                 </>
               )}
             </p>

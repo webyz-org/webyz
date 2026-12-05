@@ -49,6 +49,14 @@ export type PlansResponse = {
   };
 };
 
+/**
+ * The API keeps count limits as integers and writes "unlimited" as a value at
+ * or above this (UNLIMITED in the API's entitlements.schema.ts): change the two
+ * together.
+ */
+export const UNLIMITED_LIMIT = 1_000_000;
+export const isUnlimited = (limit: number) => limit >= UNLIMITED_LIMIT;
+
 export const money = (cents: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",

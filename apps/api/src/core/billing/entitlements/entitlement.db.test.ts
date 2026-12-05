@@ -210,9 +210,9 @@ test("funnels: unauthenticated is 401, and an entitled user still cannot reach a
 
 const journeys = (a: Account, viewer: Account | null = a) => call("GET", `/api/v1/${a.siteId}/journeys?period=last_7_days`, viewer);
 
-test("journeys: Free and Starter denied, Growth and Business allowed", { skip }, async () => {
+test("journeys: Free denied, every paid plan allowed", { skip }, async () => {
   expectDenied(await journeys(accounts.free), "journeys");
-  expectDenied(await journeys(accounts.starter), "journeys");
+  assert.equal((await journeys(accounts.starter)).status, 200);
   assert.equal((await journeys(accounts.growth)).status, 200);
   assert.equal((await journeys(accounts.business)).status, 200);
 });
@@ -262,9 +262,9 @@ const floorFor = (days: number) => retentionFloor({ retentionDays: days, timezon
 test("retention: each plan's window is cut at its own floor, whatever `from` the client sends", { skip }, async () => {
   const expected: [Account, number][] = [
     [accounts.free, 90],
-    [accounts.starter, 365],
-    [accounts.growth, 730],
-    [accounts.business, 1095],
+    [accounts.starter, 730],
+    [accounts.growth, 1095],
+    [accounts.business, 1825],
   ];
   for (const [account, days] of expected) {
     const w = await resolveRetainedWindow(ctx, {
@@ -291,11 +291,11 @@ test("retention: a request inside the window is untouched; one entirely before i
   assert.equal(before.from, floorFor(90));
 });
 
-test("retention: `all_time` on Free is 90 days; on Business it is 1095", { skip }, async () => {
+test("retention: `all_time` on Free is 90 days; on Business it is 1825", { skip }, async () => {
   const free = await resolveRetainedWindow(ctx, { ownerId: accounts.free.userId, timezone: "UTC", query: { period: "all_time" }, now: now.getTime() });
   assert.equal(free.from, floorFor(90));
   const business = await resolveRetainedWindow(ctx, { ownerId: accounts.business.userId, timezone: "UTC", query: { period: "all_time" }, now: now.getTime() });
-  assert.equal(business.from, floorFor(1095));
+  assert.equal(business.from, floorFor(1825));
   assert.ok(business.from < free.from);
 });
 
@@ -320,5 +320,5 @@ test("retention through the API: an expired trial is back to 90 days, a paid acc
   assert.equal((stats.body.meta as { retention: { days: number } }).retention.days, 90);
   assert.equal((stats.body.data as { from: number }).from, retentionFloor({ retentionDays: 90, timezone: site.timezone }));
   const growth = await call("GET", `/api/v1/${accounts.growth.siteId}/top-stats?period=all_time`, accounts.growth);
-  assert.equal((growth.body.meta as { retention: { days: number } }).retention.days, 730);
+  assert.equal((growth.body.meta as { retention: { days: number } }).retention.days, 1095);
 });

@@ -56,7 +56,7 @@ before(async () => {
 
   const user = await prisma.user.create({ data: { name: marker, email: `${marker}@example.test`, provider: "email" } });
   userId = user.id;
-  // Twelve sites: more than Starter's 3 and Growth's 10, fewer than Business's 25.
+  // Twelve sites: more than Starter's 10, fewer than Growth's 30.
   for (let i = 0; i < 12; i++) {
     const w = await prisma.website.create({ data: { name: `s${i}`, domain: `${marker}-${i}.example.test`, userId, createdAt: new Date(NOW.getTime() + i * 60_000) } });
     siteIds.push(w.id);
@@ -98,12 +98,14 @@ test("preview: downgrade lists lost limits and features, sites that would go ina
   assert.equal(p.kind, "downgrade");
   assert.equal(p.effective, "base_period_end");
   assert.equal(p.effectiveAt, "2026-10-05T00:00:00.000Z");
-  assert.equal(p.sites.limitAfter, 3);
-  assert.equal(p.sites.wouldGoInactive.length, 12 - 3);
-  // Oldest three stay: the ones that would go inactive are the 9 newest.
-  const keptIds = new Set(siteIds.slice(0, 3));
+  assert.equal(p.sites.limitAfter, 10);
+  assert.equal(p.sites.wouldGoInactive.length, 12 - 10);
+  // Oldest ten stay: the ones that would go inactive are the 2 newest.
+  const keptIds = new Set(siteIds.slice(0, 10));
   assert.ok(p.sites.wouldGoInactive.every((s) => !keptIds.has(s.id)));
-  assert.ok(p.diff.featuresLost.some((f) => f.key === "journeys"));
+  // Every paid plan carries every feature: a downgrade loses volume only.
+  assert.deepEqual(p.diff.featuresLost, []);
+  assert.ok(p.diff.limits.some((l) => l.key === "sites" && l.from === 30 && l.to === 10));
   assert.ok(p.diff.limits.some((l) => l.key === "events_per_period" && l.from === 1_000_000 && l.to === 250_000));
   assert.ok(p.notes.some((n) => n.includes("current period ends")));
   assert.ok(p.notes.some((n) => n.includes("stop collecting new data")));
@@ -150,9 +152,9 @@ test("downgrade is scheduled at the base period end, undoable, and applied by th
   sub = await live();
   assert.equal(sub.plan.code, "starter");
   assert.equal(sub.pendingPlanId, null);
-  assert.equal(await activeCount(), 3, "oldest three sites remain active");
+  assert.equal(await activeCount(), 10, "oldest ten sites remain active");
   const inactive = await prisma.website.findMany({ where: { userId, isActive: false } });
-  assert.equal(inactive.length, 9);
+  assert.equal(inactive.length, 2);
   assert.ok(inactive.every((w) => w.restrictionReason === "PLAN_CHANGE"));
   assert.equal(await prisma.website.count({ where: { userId } }), 12, "nothing deleted");
   const k = await kinds(sub.id);
@@ -172,7 +174,7 @@ test("upgrade applies now with proration and reactivates inactive sites that fit
   assert.equal(fake.invoices.size, 1, "proration invoice produced");
   const sub = await live();
   assert.equal(sub.plan.code, "growth");
-  assert.equal(await activeCount(), 10, "Growth allows 10: seven oldest inactive sites reactivated");
+  assert.equal(await activeCount(), 12, "Growth allows 30: every inactive site reactivated");
   assert.equal(sub.providerSubscriptionId, s.id);
 });
 

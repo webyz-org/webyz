@@ -23,11 +23,11 @@ test("entitlement diff lists changed limits and gained or lost features with lab
   assert.deepEqual(
     down.limits.map((l) => [l.key, l.from, l.to]),
     [
-      ["sites", 10, 1],
+      ["sites", 30, 1],
       ["events_per_period", 1_000_000, 20_000],
-      ["retention_days", 730, 90],
-      ["team_members", 5, 1],
-      ["uptime_monitors", 20, 1],
+      ["retention_days", 1_095, 90],
+      ["team_members", 10, 1],
+      ["uptime_monitors", 30, 1],
       ["uptime_checks_per_hour", 60, 12],
     ],
   );

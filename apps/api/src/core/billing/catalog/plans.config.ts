@@ -1,4 +1,4 @@
-import type { Entitlements } from "./entitlements.schema.js";
+import { UNLIMITED, type Entitlements } from "./entitlements.schema.js";
 import type { PlanCode } from "./billing.config.js";
 
 /**
@@ -10,6 +10,13 @@ import type { PlanCode } from "./billing.config.js";
  * so. A change here is a pricing decision: the seed rewrites the plans table,
  * but existing provider prices are immutable once sold, so the Paddle setup
  * script creates a new price and repoints the row rather than editing one.
+ *
+ * Limits and features were reset on 5 Dec 2026 with the retirement of the Free
+ * plan on the hosted product: every paid plan carries every feature, and plans
+ * differ only in volume (events, sites, seats, history, monitors). Prices did
+ * not change, so no provider price is touched. The free row is unchanged: it is
+ * the fallback every ended plan lands on, and still a real plan on any install
+ * that keeps FREE_PLAN on.
  *
  * Money is in cents. overagePricePer1k null means a hard limit (no overage,
  * traffic pauses at the limit). A number means pay as you go up to the spend cap.
@@ -53,41 +60,41 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
   {
     code: "starter",
     name: "Starter",
-    description: "For a few small sites that have outgrown the free limit.",
+    description: "For freelancers and small sites. Every feature, ten websites.",
     monthlyPrice: 900,
     overagePricePer1k: 3,
     isPublic: true,
     entitlements: {
-      sites: 3,
+      sites: 10,
       events_per_period: 250_000,
-      retention_days: 365,
-      team_members: 1,
-      uptime_monitors: 5,
+      retention_days: 730,
+      team_members: 3,
+      uptime_monitors: 10,
       uptime_checks_per_hour: 60,
       realtime: true,
       goals: true,
       funnels: true,
-      journeys: false,
+      journeys: true,
       search_console: true,
       public_dashboards: true,
       custom_events: true,
-      api_access: false,
+      api_access: true,
       exports: true,
     },
   },
   {
     code: "growth",
     name: "Growth",
-    description: "For growing businesses that need every report and more headroom.",
+    description: "For growing businesses that need more traffic, sites and seats.",
     monthlyPrice: 1_900,
     overagePricePer1k: 2,
     isPublic: true,
     entitlements: {
-      sites: 10,
+      sites: 30,
       events_per_period: 1_000_000,
-      retention_days: 730,
-      team_members: 5,
-      uptime_monitors: 20,
+      retention_days: 1_095,
+      team_members: 10,
+      uptime_monitors: 30,
       uptime_checks_per_hour: 60,
       realtime: true,
       goals: true,
@@ -108,11 +115,11 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
     overagePricePer1k: 1,
     isPublic: true,
     entitlements: {
-      sites: 25,
+      sites: UNLIMITED,
       events_per_period: 5_000_000,
-      retention_days: 1_095,
-      team_members: 15,
-      uptime_monitors: 50,
+      retention_days: 1_825,
+      team_members: UNLIMITED,
+      uptime_monitors: 100,
       uptime_checks_per_hour: 60,
       realtime: true,
       goals: true,

@@ -45,6 +45,18 @@ export const EntitlementsSchema = Type.Object(
 
 export type Entitlements = Static<typeof EntitlementsSchema>;
 
+/**
+ * "Unlimited" for a count limit (sites, team members). Limits stay integers so
+ * every comparison, the legacy `websiteLimit` column and the stored JSON keep
+ * working unchanged; a value at or above this is rendered as "Unlimited"
+ * instead of a number. Both front ends carry the same threshold
+ * (apps/app shared/lib/format.ts, apps/web lib/plans.ts): change them together.
+ */
+export const UNLIMITED = 1_000_000;
+export const isUnlimited = (limit: number): boolean => limit >= UNLIMITED;
+/** A count limit (sites, team members) as text. Never for events: a million events is a number. */
+export const formatLimit = (limit: number): string => (isUnlimited(limit) ? "Unlimited" : String(limit));
+
 export type LimitKey =
   | "sites"
   | "events_per_period"
