@@ -7,11 +7,14 @@ import {
   useBillingPortal,
   useCancelPendingChange,
   useCheckout,
+  useLifetimeCheckout,
+  useLifetimeOffer,
   useInvoices,
   usePlans,
   useResumeSubscription,
   useUsageSummary,
 } from "../features/billing/hooks/useBilling";
+import LifetimeCard from "../features/billing/components/LifetimeCard";
 import TrialCard from "../features/billing/components/TrialCard";
 import SitesCard from "../features/billing/components/SitesCard";
 import SpendCapCard from "../features/billing/components/SpendCapCard";
@@ -59,6 +62,8 @@ export default function BillingPage() {
   const summary = useUsageSummary();
   const plans = usePlans();
   const checkout = useCheckout();
+  const lifetimeOffer = useLifetimeOffer();
+  const lifetimeCheckout = useLifetimeCheckout();
   const portal = useBillingPortal();
   const resume = useResumeSubscription();
   const undoChange = useCancelPendingChange();
@@ -135,7 +140,9 @@ export default function BillingPage() {
 
           <section className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="font-medium">{canChangePlan ? "Change plan" : "Choose a plan"}</h2>
+              <h2 className="font-medium">
+                {canChangePlan ? "Change plan" : s.plan.isLifetime ? "Need more room? Subscribe to a larger plan" : "Choose a plan"}
+              </h2>
               <div className="flex items-center gap-2">
                 {(["MONTHLY", "YEARLY"] as const).map((option) => (
                   <button
@@ -176,7 +183,22 @@ export default function BillingPage() {
             {checkout.error && <p className="text-sm text-danger">{(checkout.error as { message?: string }).message}</p>}
           </section>
 
-          {canChangePlan && <InvoicesCard />}
+          {lifetimeOffer.data && !s.plan.isLifetime && !s.ownsLifetime && (
+            <LifetimeCard
+              offer={lifetimeOffer.data}
+              onBuy={() => lifetimeCheckout.mutate()}
+              busy={lifetimeCheckout.isPending || checkout.isPending}
+              disabledReason={
+                canChangePlan
+                  ? `You have a subscription. Cancel it first, or write to us and we will switch you to ${lifetimeOffer.data.planName}.`
+                  : null
+              }
+              error={(lifetimeCheckout.error as { message?: string } | null)?.message ?? null}
+            />
+          )}
+
+          {/* Receipts live at the provider: a subscriber has them, and so does a lifetime owner. */}
+          {(canChangePlan || s.ownsLifetime) && <InvoicesCard />}
 
           <PlanChangeDialog target={changeTarget} onClose={() => setChangeTarget(null)} />
           <CancelDialog open={cancelOpen} onClose={() => setCancelOpen(false)} />
@@ -218,6 +240,9 @@ function PlanCard({
   const statusLine = (() => {
     if (state === "TRIAL") return `Trial, ends ${longDate(s.trial?.endsAt ?? null)}`;
     if (state === "FREE") return "Free forever, no card on file";
+    if (s.plan.isLifetime && state === "PAID") {
+      return "Yours for as long as Webyz runs. Nothing renews and nothing is billed; the monthly allowance resets on " + longDate(s.period.end) + ".";
+    }
     if (state === "NO_PLAN") {
       return s.access.dashboardAllowed
         ? `Tracking is paused. Your dashboards stay readable until ${longDate(s.access.readOnlyUntil ?? null)}; without a plan, your sites and their data are deleted on ${longDate(s.access.deleteAt ?? null)}. Choose a plan below to resume.`

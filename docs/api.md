@@ -191,11 +191,12 @@ Cells are RFC 4180 escaped and values that begin with `=`, `+`, `-` or `@` are p
 
 | Method and path | Auth | Purpose |
 | --- | --- | --- |
-| `GET /plans` | public | The plan catalogue with prices, limits, entitlements and a per-plan `purchasable` flag; `meta.billing` says whether anything is for sale and what the trial is |
+| `GET /plans` | public | The plan catalogue with prices, limits, entitlements and a per-plan `purchasable` flag; `meta.billing` says whether anything is for sale and what the trial is; `meta.lifetime` is the one-payment plan's offer (current price, seats taken and left, per-tier breakdown, entitlements) or `null` |
 | `GET /billing/usage` | any | Current plan, access state, usage this period, entitlements |
 | `GET /billing/invoices` | any | Invoices from the payment provider, newest first |
 | `GET /billing/invoices/:invoiceId/pdf` | cookie | A fresh, short-lived link to one invoice's PDF; `404` while the provider has none |
 | `POST /billing/checkout` | cookie | Answers with what the browser needs to open the provider's checkout, not a URL: `{ kind: "overlay", clientToken, environment, priceId, quantity, customerId, customData, successUrl }`. Only meaningful when the payment provider is configured |
+| `POST /billing/lifetime/checkout` | cookie | No body. Holds the next seat of the lifetime plan for 30 minutes at the current tier's price and answers like `/billing/checkout`, plus `lifetime: { tier, priceCents }`. `400` for an account that already owns it, has a paid subscription, or when it is sold out or not on sale |
 | `GET /billing/checkout-config` | cookie | The provider script's public configuration (`{ config: { provider, clientToken, environment } }`, or `config: null` when billing is off). The billing page uses it to open a payment the provider sent the customer to finish (`?_ptxn=` on the billing page) |
 | `GET /billing/portal`, `POST /billing/change-plan`, `/billing/cancel`, `/billing/resume`, ... | cookie | Subscription management; only meaningful when the payment provider is configured |
 | `POST /paddle/webhook` | signature | The payment provider's notification destination. Verified against `PADDLE_WEBHOOK_SECRET` over the raw body; never call it yourself |

@@ -41,7 +41,7 @@ const main = async () => {
   console.log(`products: ${products.length}, prices: ${prices.length}`);
   for (const price of prices) {
     const data = (price.customData ?? {}) as Record<string, unknown>;
-    const tag = data.webyz_plan ? `${data.webyz_plan}/${data.webyz_cycle}` : "untagged";
+    const tag = data.webyz_plan ? `${data.webyz_plan}/${data.webyz_cycle ?? `tier ${data.webyz_lifetime_tier}`}` : "untagged";
     const cycle = price.billingCycle ? `${price.billingCycle.frequency} ${price.billingCycle.interval}` : "one-off";
     console.log(`  ${price.id}  ${tag.padEnd(18)} ${price.unitPrice.amount} ${price.unitPrice.currencyCode} / ${cycle}`);
   }
@@ -58,6 +58,12 @@ const main = async () => {
       continue;
     }
     const check = (id: string | null) => (!id ? "MISSING" : known.has(id) ? id : `${id} NOT IN THIS ACCOUNT`);
+    if (plan.monthlyPrice === 0) {
+      // The lifetime plan: one one-time price per tier, on lifetime_tiers.
+      const tiers = await prisma.lifetimeTier.findMany({ where: { seats: { gt: 0 } }, orderBy: { tier: "asc" } });
+      for (const t of tiers) console.log(`  ${plan.code.padEnd(10)} tier ${t.tier} (${t.seats} seats, ${t.priceCents}c) ${check(t.providerPriceId)}`);
+      continue;
+    }
     console.log(`  ${plan.code.padEnd(10)} monthly ${check(plan.providerPriceMonthlyId)}  yearly ${check(plan.providerPriceYearlyId)}`);
   }
 

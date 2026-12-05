@@ -88,6 +88,22 @@ export type ProviderInvoice = {
   createdAt: Date;
   billedAt: Date | null;
   paidAt: Date | null;
+  /**
+   * What the checkout attached to the transaction. Set by a browser, so it is
+   * a hint (which reservation this pays for), never proof of who paid or for
+   * what: the customer id and the line price ids are.
+   */
+  metadata?: Record<string, string>;
+  /** What a discount code took off, when the provider states it. */
+  discountCents?: number;
+};
+
+/** Money the provider has given back on one transaction. */
+export type ProviderRefundState = {
+  /** Approved refunds, tax included, in the transaction's currency. */
+  refundedCents: number;
+  /** An approved chargeback stands against it (not reversed). */
+  chargedBack: boolean;
 };
 
 export type CheckoutInput = {
@@ -211,6 +227,9 @@ export interface BillingProvider {
   chargeOverage(input: OverageChargeInput): Promise<{ transactionId: string | null }>;
 
   getTransaction(id: string): Promise<ProviderInvoice>;
+
+  /** Approved refunds and chargebacks on a transaction, read from the provider. */
+  getRefundState(transactionId: string): Promise<ProviderRefundState>;
 
   listInvoices(customerId: string, limit?: number): Promise<ProviderInvoice[]>;
 

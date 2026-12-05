@@ -19,6 +19,7 @@ import {
   type ProviderEvent,
   type ProviderInvoice,
   type ProviderInvoiceLine,
+  type ProviderRefundState,
   type ProviderSubscription,
   type ProviderSubscriptionItem,
 } from "./billing-provider.js";
@@ -217,6 +218,26 @@ export class PaddleBillingProvider implements BillingProvider {
   async getTransaction(id: string) {
     const transaction = await this.call(() => this.paddle.transactions.get(id));
     return toProviderInvoice(transaction);
+  }
+
+  /**
+   * Refunds are adjustments in Paddle, and a refund is only money back once
+   * Paddle approves it, so only approved ones count. A chargeback stands
+   * unless a later `chargeback_reverse` was approved.
+   */
+  async getRefundState(transactionId: string): Promise<ProviderRefundState> {
+    const page = await this.call(() =>
+      this.paddle.adjustments.list({ transactionId: [transactionId], status: ["approved"], perPage: 50 }).next(),
+    );
+    let refundedCents = 0;
+    let chargebacks = 0;
+    for (const a of page) {
+      if (a.transactionId !== transactionId || a.status !== "approved") continue;
+      if (a.action === "refund") refundedCents += cents(a.totals?.total);
+      else if (a.action === "chargeback") chargebacks += 1;
+      else if (a.action === "chargeback_reverse") chargebacks -= 1;
+    }
+    return { refundedCents, chargedBack: chargebacks > 0 };
   }
 
   async listInvoices(customerId: string, limit = 12) {
@@ -485,5 +506,7 @@ export const toProviderInvoice = (t: Transaction): ProviderInvoice => {
     createdAt: new Date(t.createdAt),
     billedAt: t.billedAt ? new Date(t.billedAt) : null,
     paidAt: PAID_STATUSES.has(t.status) && t.billedAt ? new Date(t.billedAt) : null,
+    metadata: stringMetadata(t.customData),
+    discountCents: cents(totals?.discount),
   };
 };

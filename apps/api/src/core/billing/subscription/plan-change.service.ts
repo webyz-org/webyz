@@ -2,6 +2,7 @@ import type { AppContext } from "../../../lib/context.js";
 import { noPlanAfterwards } from "../no-plan/no-plan.js";
 import { badRequest, notFound } from "../../../errors/http-errors.js";
 import { parseEntitlements, type Entitlements, type FeatureKey, type LimitKey } from "../catalog/entitlements.schema.js";
+import { BILLING_CONFIG } from "../catalog/billing.config.js";
 import { LIVE_STATUSES } from "../entitlements/entitlement.service.js";
 import { FEATURE_LABELS, LIMIT_LABELS } from "../entitlements/entitlement.guard.js";
 import type { BillingProvider } from "../provider/billing-provider.js";
@@ -289,13 +290,17 @@ export type CancelPreview = {
 export const previewCancellation = async (ctx: Pick<AppContext, "prisma">, userId: string): Promise<CancelPreview> => {
   const { prisma } = ctx;
   const sub = await loadCurrent(ctx, userId);
-  const free = await prisma.plan.findFirstOrThrow({ where: { isFree: true } });
+  // What the account lands on when the subscription ends: the lifetime plan
+  // for an account that owns one, otherwise the fallback plan.
+  const ownsLifetime = (await prisma.lifetimePurchase.count({ where: { userId, status: "PAID" } })) > 0;
+  const lifetimePlan = ownsLifetime ? await prisma.plan.findFirst({ where: { code: BILLING_CONFIG.lifetime.planCode, isActive: true } }) : null;
+  const free = lifetimePlan ?? (await prisma.plan.findFirstOrThrow({ where: { isFree: true } }));
   const fromE = parseEntitlements(sub.plan.entitlements);
   const freeE = parseEntitlements(free.entitlements);
   const sites = await prisma.website.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { id: true, domain: true, isActive: true, createdAt: true } });
   const pick = pickActiveSites(sites, freeE.sites);
   const accessUntil = sub.providerSubscriptionId ? (sub.basePeriodEnd ?? sub.currentPeriodEnd) : null;
-  const noPlanAfter = noPlanAfterwards();
+  const noPlanAfter = lifetimePlan ? null : noPlanAfterwards();
   const notes = noPlanAfter
     ? [
         accessUntil

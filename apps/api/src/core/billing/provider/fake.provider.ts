@@ -7,6 +7,7 @@ import {
   type OverageChargeInput,
   type ProviderEvent,
   type ProviderInvoice,
+  type ProviderRefundState,
   type ProviderSubscription,
   type ProviderSubscriptionItem,
 } from "./billing-provider.js";
@@ -263,6 +264,66 @@ export class FakeBillingProvider implements BillingProvider {
     const inv = this.invoices.get(id);
     if (!inv) throw new Error(`fake provider: no transaction ${id}`);
     return clone(inv);
+  }
+
+  /** Refund state per transaction, set by `refund` and `chargeback`. */
+  refunds = new Map<string, ProviderRefundState>();
+
+  async getRefundState(transactionId: string): Promise<ProviderRefundState> {
+    this.record("getRefundState", transactionId);
+    return this.refunds.get(transactionId) ?? { refundedCents: 0, chargedBack: false };
+  }
+
+  /**
+   * Test helper standing in for a customer paying a one-time price in the
+   * overlay: the completed transaction the provider would hold, with no
+   * subscription behind it.
+   */
+  completeOneTimePurchase(input: {
+    customerId: string;
+    priceId: string;
+    amountCents: number;
+    metadata?: Record<string, string>;
+    status?: string;
+  }): ProviderInvoice {
+    const now = this.now();
+    const id = this.id("txn");
+    const paid = (input.status ?? "completed") === "completed" || input.status === "paid";
+    const invoice: ProviderInvoice = {
+      id,
+      customerId: input.customerId,
+      providerSubscriptionId: null,
+      status: input.status ?? "completed",
+      billingReason: "web",
+      currency: "usd",
+      subtotalCents: input.amountCents,
+      totalCents: input.amountCents,
+      amountPaidCents: paid ? input.amountCents : 0,
+      lines: [
+        { kind: "other", priceId: input.priceId, quantity: 1, amountCents: input.amountCents, periodStart: null, periodEnd: null, description: null },
+      ],
+      number: `FAKE-${this.seq}`,
+      hostedUrl: null,
+      pdfUrl: null,
+      createdAt: now,
+      billedAt: now,
+      paidAt: paid ? now : null,
+      metadata: input.metadata ?? {},
+    };
+    this.invoices.set(id, invoice);
+    return clone(invoice);
+  }
+
+  /** Test helper: the provider approved a refund of this much on a transaction. */
+  refund(transactionId: string, cents: number) {
+    const state = this.refunds.get(transactionId) ?? { refundedCents: 0, chargedBack: false };
+    this.refunds.set(transactionId, { ...state, refundedCents: state.refundedCents + cents });
+  }
+
+  /** Test helper: a chargeback stands against a transaction. */
+  chargeback(transactionId: string) {
+    const state = this.refunds.get(transactionId) ?? { refundedCents: 0, chargedBack: false };
+    this.refunds.set(transactionId, { ...state, chargedBack: true });
   }
 
   async listInvoices(customerId: string, limit = 12) {

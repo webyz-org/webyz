@@ -34,7 +34,9 @@ export type NotificationKind =
   | "no_plan_lock_warning"
   | "no_plan_delete_warning_7d"
   | "no_plan_delete_warning_1d"
-  | "no_plan_deleted";
+  | "no_plan_deleted"
+  | "lifetime_granted"
+  | "lifetime_refunded";
 
 export const notifyOnce = async (
   { prisma }: Pick<AppContext, "prisma">,

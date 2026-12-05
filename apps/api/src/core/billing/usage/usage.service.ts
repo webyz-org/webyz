@@ -5,6 +5,7 @@ import { LIVE_STATUSES } from "../entitlements/entitlement.service.js";
 import { deriveAccess, type Access } from "../state/access-state.js";
 import { noPlanAfterwards } from "../no-plan/no-plan.js";
 import { parseEntitlements, type Entitlements } from "../catalog/entitlements.schema.js";
+import { BILLING_CONFIG } from "../catalog/billing.config.js";
 
 export type UsageSummary = {
   plan: {
@@ -12,6 +13,8 @@ export type UsageSummary = {
     code: string;
     name: string;
     isFree: boolean;
+    /** The lifetime plan: bought once, nothing renews, nothing is billed. */
+    isLifetime: boolean;
     overagePricePer1k: number | null;
     /** What the plan includes; the dashboard gates features from this, the API enforces it. */
     entitlements: Entitlements;
@@ -44,6 +47,8 @@ export type UsageSummary = {
   /** A downgrade scheduled for the end of the paid period, if any. */
   pendingChange: { planId: string; planName: string; billingCycle: "MONTHLY" | "YEARLY"; effectiveAt: string } | null;
   /** Present while the account is on a local (no card) trial. */
+  /** The account owns a lifetime purchase, whatever plan it is on right now. */
+  ownsLifetime: boolean;
   trial: {
     planName: string;
     startsAt: string | null;
@@ -196,6 +201,7 @@ export const getUsageSummary = async (
       code: plan.code,
       name: plan.name,
       isFree: plan.isFree,
+      isLifetime: plan.code === BILLING_CONFIG.lifetime.planCode,
       overagePricePer1k: plan.overagePricePer1k,
       entitlements,
     },
@@ -215,6 +221,7 @@ export const getUsageSummary = async (
           isProviderBacked: sub.providerSubscriptionId !== null,
         }
       : null,
+    ownsLifetime: (await prisma.lifetimePurchase.count({ where: { userId, status: "PAID" } })) > 0,
     trial,
     spendCap: cap,
     sites: {

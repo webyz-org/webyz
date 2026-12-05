@@ -10,6 +10,10 @@
  *   - a monthly price and a yearly price on it, tagged with the plan code and
  *     the cycle, at the catalog's amounts;
  *
+ * and for the lifetime plan (`BILLING_CONFIG.lifetime`): one product and one
+ * one-time price per tier, tagged `custom_data.webyz_lifetime_tier = <n>`, the
+ * ids written onto the `lifetime_tiers` rows;
+ *
  * then writes the two price ids onto the matching `plans` row. Overage has no
  * price of its own: it is billed as a non-catalog item priced from
  * `overagePricePer1k`, so creating one here would be wrong.
@@ -97,6 +101,7 @@ const main = async () => {
   console.log(`Paddle ${isSandbox ? "sandbox" : "LIVE"}: ${webhookOnly ? "notification destination only" : "provisioning from the plan catalog"}${dryRun ? " (dry run)" : ""}\n`);
 
   if (!webhookOnly) await provisionCatalogue();
+  if (!webhookOnly) await provisionLifetime();
   if (wantsWebhook) await provisionWebhook();
   if (!dryRun && !webhookOnly) await reportRows();
 };
@@ -194,6 +199,72 @@ const provisionCatalogue = async () => {
   for (const r of rows) console.log([r.plan, r.cycle, r.amount, r.priceId, r.action].join(" | "));
 };
 
+/**
+ * The lifetime plan: a product with one one-time price per tier. A one-time
+ * price has no billing cycle, so the checkout creates a transaction and no
+ * subscription. A tier's amount is never edited here once the price exists
+ * with a different amount: purchases record the tier's catalog price, so the
+ * two must agree, and a mismatch means the catalog was changed after selling.
+ */
+const provisionLifetime = async () => {
+  const def = PLAN_CATALOG.find((p) => p.lifetime);
+  const tiers = BILLING_CONFIG.lifetime.tiers;
+  if (!def || !tiers.length) return;
+
+  const [products, prices] = await Promise.all([
+    collect(paddle.products.list({ perPage: 200, status: ["active"] })),
+    collect(paddle.prices.list({ perPage: 200, status: ["active"] })),
+  ]);
+  const wanted = { name: `Webyz ${def.name}`, description: def.description };
+  let productId = products.find((p) => marker(p, "webyz_plan") === def.code)?.id ?? null;
+  if (!productId) {
+    if (dryRun) {
+      console.log(`\nwould create product ${wanted.name}`);
+      productId = "(new product)";
+    } else {
+      const product = await paddle.products.create({ ...wanted, taxCategory: TAX_CATEGORY, customData: { webyz_plan: def.code } });
+      productId = product.id;
+      console.log(`\ncreated product ${product.id} ${wanted.name}`);
+    }
+  }
+
+  console.log("");
+  console.log(["lifetime tier", "seats", "amount", "price id", ""].join(" | "));
+  for (const [index, tier] of tiers.entries()) {
+    const n = index + 1;
+    const amount = String(tier.priceCents);
+    const existing = prices.find((p) => marker(p, "webyz_lifetime_tier") === String(n)) ?? null;
+    let priceId = existing?.id ?? null;
+    let action = "unchanged";
+
+    if (existing && existing.unitPrice.amount !== amount) {
+      console.error(`tier ${n}: Paddle price ${existing.id} is ${existing.unitPrice.amount}c but the catalog says ${amount}c. Not changed: archive the price in Paddle if the catalog is right.`);
+      process.exitCode = 1;
+      continue;
+    }
+    if (!existing) {
+      if (dryRun) {
+        action = "would create";
+      } else {
+        const created = await paddle.prices.create({
+          productId,
+          description: `${def.name} plan, one payment (tier ${n})`,
+          unitPrice: { amount, currencyCode: CURRENCY as never },
+          // No billingCycle: a one-time price.
+          quantity: { minimum: 1, maximum: 1 },
+          customData: { webyz_plan: def.code, webyz_lifetime_tier: String(n) },
+        });
+        priceId = created.id;
+        action = "created";
+      }
+    }
+    if (!dryRun && priceId) {
+      await prisma.lifetimeTier.update({ where: { tier: n }, data: { providerPriceId: priceId } });
+    }
+    console.log([`tier ${n}`, tier.seats, `${amount}c`, priceId ?? "-", action].join(" | "));
+  }
+};
+
 const provisionWebhook = async () => {
   {
     if (!webhookUrl || !webhookUrl.startsWith("http")) {
@@ -231,7 +302,8 @@ const provisionWebhook = async () => {
 const reportRows = async () => {
   {
     const seeded = await prisma.plan.findMany({
-      where: { isFree: false },
+      // Subscription plans only: the lifetime plan has no recurring price.
+      where: { isFree: false, monthlyPrice: { gt: 0 } },
       select: { code: true, providerPriceMonthlyId: true, providerPriceYearlyId: true },
       orderBy: { sortOrder: "asc" },
     });

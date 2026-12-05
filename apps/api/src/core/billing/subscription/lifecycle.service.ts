@@ -302,7 +302,10 @@ export const endSubscription = async (ctx: AppContext, providerSubscriptionId: s
   // non-payment come back on.
   await reconcileRestriction(ctx, sub.userId);
   await invalidateEntitlements(ctx, sub.userId);
-  if (freePlanRetired()) {
+  // An account that owns a lifetime purchase landed back on that plan, not on
+  // the fallback row: it has a plan, with a site limit to apply.
+  const ownsLifetime = (await prisma.lifetimePurchase.count({ where: { userId: sub.userId, status: "PAID" } })) > 0;
+  if (freePlanRetired() && !ownsLifetime) {
     // No plan: every site is paused by the restriction, none is made inactive,
     // so buying a plan again resumes them all. The hourly no-plan job sends
     // the notice and runs the clock.
@@ -310,7 +313,7 @@ export const endSubscription = async (ctx: AppContext, providerSubscriptionId: s
     return;
   }
   const { restricted } = await reconcileSitesToLimit(ctx, sub.userId, "PLAN_CHANGE");
-  console.log(`[subscription] ${providerSubscriptionId} ended, user ${sub.userId} back on free; ${restricted.length} site(s) made inactive`);
+  console.log(`[subscription] ${providerSubscriptionId} ended, user ${sub.userId} back on ${ownsLifetime ? "the lifetime plan" : "free"}; ${restricted.length} site(s) made inactive`);
 };
 
 /**

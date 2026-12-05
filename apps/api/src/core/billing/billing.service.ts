@@ -1,4 +1,6 @@
 import type { AppContext } from "../../lib/context.js";
+import { noPlanAfterwards } from "./no-plan/no-plan.js";
+import { BILLING_CONFIG } from "./catalog/billing.config.js";
 import { FRONTEND_URL } from "../../config/env.js";
 import { badRequest, notFound } from "../../errors/http-errors.js";
 import type { BillingProvider } from "./provider/billing-provider.js";
@@ -98,11 +100,15 @@ export const cancelSubscription = async (ctx: AppContext, provider: BillingProvi
       ctx.prisma.plan.findUniqueOrThrow({ where: { id: sub.planId }, select: { name: true } }),
       ctx.prisma.plan.findFirstOrThrow({ where: { isFree: true }, select: { name: true } }),
     ]);
+    // An account that owns a lifetime purchase goes back to that plan.
+    const lifetimePlan = (await ctx.prisma.lifetimePurchase.count({ where: { userId, status: "PAID" } }))
+      ? await ctx.prisma.plan.findFirst({ where: { code: BILLING_CONFIG.lifetime.planCode, isActive: true }, select: { name: true } })
+      : null;
     await notifyOnce(ctx, {
       subscriptionId: sub.id,
       kind: "subscription_canceled",
       scopeKey: updated.cancelAt.toISOString(),
-      message: cancellationScheduledEmail(user.email, { name: user.name, planName: plan.name, accessUntil: updated.cancelAt, fallbackPlan: free.name }),
+      message: cancellationScheduledEmail(user.email, { name: user.name, planName: plan.name, accessUntil: updated.cancelAt, fallbackPlan: lifetimePlan?.name ?? free.name, noPlan: lifetimePlan ? null : noPlanAfterwards() }),
     });
   }
   return { canceledAt: updated.cancelAt };
@@ -147,6 +153,6 @@ const getPaidSubscription = async ({ prisma }: AppContext, userId: string) => {
     select: { id: true, planId: true, billingCycle: true, providerSubscriptionId: true },
   });
   if (!sub) throw notFound("No active subscription found");
-  if (!sub.providerSubscriptionId) throw badRequest("The free plan has no paid subscription to change.");
+  if (!sub.providerSubscriptionId) throw badRequest("Your plan has no subscription to change. Choose a plan from the billing page to start one.");
   return { ...sub, providerSubscriptionId: sub.providerSubscriptionId };
 };

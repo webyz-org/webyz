@@ -8,7 +8,7 @@
  */
 
 /** Plan codes are the stable identity of a plan; ids differ per environment. */
-export type PlanCode = "free" | "starter" | "growth" | "business";
+export type PlanCode = "free" | "starter" | "growth" | "business" | "founder";
 
 export const BILLING_CONFIG = {
   /**
@@ -76,6 +76,30 @@ export const BILLING_CONFIG = {
   payment: {
     /** Days after a failed payment before ingest is restricted. */
     graceDays: 14,
+  },
+
+  /**
+   * The lifetime offer (core/billing/lifetime): one payment, the `planCode`
+   * plan for as long as the service runs. Sold in price tiers, in order; the
+   * sum of the seats is the whole offer and is never exceeded on purpose.
+   * Approved 5 Dec 2026: 4 tiers of 25 seats at 59, 79, 99 and 129 USD.
+   * The seed copies the tiers into `lifetime_tiers`; a tier already sold from
+   * must not be repriced here, because the provider price would follow.
+   */
+  lifetime: {
+    planCode: "founder" as PlanCode,
+    tiers: [
+      { seats: 25, priceCents: 5_900 },
+      { seats: 25, priceCents: 7_900 },
+      { seats: 25, priceCents: 9_900 },
+      { seats: 25, priceCents: 12_900 },
+    ] as readonly { seats: number; priceCents: number }[],
+    /** How long an open checkout holds its seat and its price. */
+    reservationMinutes: 30,
+    /** A payment landing this long after its hold lapsed still has its seat. */
+    paymentGraceMinutes: 30,
+    /** Refund window promised on the pricing page and in the terms. */
+    refundDays: 30,
   },
 
   /**

@@ -9,6 +9,7 @@ import {
   invoicesController,
   checkoutConfigController,
   checkoutController,
+  lifetimeCheckoutController,
   mySubController,
   portalController,
   resumeController,
@@ -39,6 +40,9 @@ export default async function billingRoutes(fastify: FastifyInstance) {
     },
     checkoutController,
   );
+
+  // No body: the server picks the seat and the price (core/billing/lifetime).
+  fastify.post("/billing/lifetime/checkout", { preHandler: [fastify.authenticate] }, lifetimeCheckoutController);
 
   fastify.get("/billing/checkout-config", { preHandler: [fastify.authenticate] }, checkoutConfigController);
 

@@ -1,13 +1,15 @@
 import { AppContext } from "../../lib/context.js";
 import { reconcileRestrictionForSubscription } from "./state/restriction.service.js";
 import { addMonths, deriveUsagePeriod } from "./subscription/periods.js";
+import { BILLING_CONFIG } from "./catalog/billing.config.js";
 
 type Deps = Pick<AppContext, "prisma">;
 /** Rollover also reconciles restrictions, which needs the Redis cache to invalidate. */
 type RolloverDeps = Pick<AppContext, "prisma" | "redis">;
 
 /**
- * Put a user on the free plan.
+ * Put a user on the free plan (or, for an account that owns a lifetime
+ * purchase, back on the lifetime plan).
  *
  * Every user needs a Subscription row, not just paying ones: the usage sync and
  * quota enforcement jobs both iterate subscriptions, so a user without one was
@@ -37,11 +39,19 @@ export const assignFreePlan = async ({ prisma }: Deps, userId: string) => {
     });
     if (existing) return existing;
 
+    // An account that owns a lifetime purchase never falls to the fallback
+    // plan: whatever just ended (a subscription bought on top of it, a row
+    // lost to a bug), it lands back on the plan it paid for once.
+    const owned = await tx.lifetimePurchase.findFirst({ where: { userId, status: "PAID" }, select: { id: true } });
+    const lifetimePlan = owned
+      ? await tx.plan.findFirst({ where: { code: BILLING_CONFIG.lifetime.planCode, isActive: true }, select: { id: true } })
+      : null;
+
     const periodStart = new Date();
     return tx.subscription.create({
       data: {
         userId,
-        planId: freePlan.id,
+        planId: lifetimePlan?.id ?? freePlan.id,
         status: "ACTIVE",
         billingCycle: "MONTHLY",
         currentPeriodStart: periodStart,

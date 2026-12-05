@@ -23,7 +23,8 @@ test("every plan code is unique and the trial plan exists", () => {
 });
 
 test("exactly one free plan, and it never bills overage", () => {
-  const free = PLAN_CATALOG.filter((p) => p.monthlyPrice === 0);
+  // The lifetime plan also has no recurring price; it is not the free plan.
+  const free = PLAN_CATALOG.filter((p) => p.monthlyPrice === 0 && !p.lifetime);
   assert.equal(free.length, 1);
   assert.equal(free[0].overagePricePer1k, null);
   assert.deepEqual(spendCapBoundsFor(free[0]), {

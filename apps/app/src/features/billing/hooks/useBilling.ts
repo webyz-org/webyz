@@ -10,6 +10,8 @@ import {
   getChangePreviewApi,
   getInvoicesApi,
   createCheckoutApi,
+  createLifetimeCheckoutApi,
+  getLifetimeOfferApi,
   getBillingPortalApi,
   getMyPlanApi,
   getPlansApi,
@@ -73,6 +75,28 @@ export const useCheckout = () => {
       const handle = await createCheckoutApi(planId, billingCycle);
       await openCheckout(handle, theme);
     },
+  });
+};
+
+/** The lifetime offer and its live seat counter. Refetched often: seats move. */
+export const useLifetimeOffer = () =>
+  useQuery({ queryKey: ["lifetime-offer"], queryFn: getLifetimeOfferApi, staleTime: 30_000 });
+
+/**
+ * Checkout for the lifetime plan. The server picks the seat and the price and
+ * holds them while the overlay is open; the plan itself arrives through the
+ * webhook, as a subscription does.
+ */
+export const useLifetimeCheckout = () => {
+  const theme = useTheme();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const handle = await createLifetimeCheckoutApi();
+      await openCheckout(handle, theme);
+    },
+    // The hold took a seat (or the tier moved): show the counter as it is now.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["lifetime-offer"] }),
   });
 };
 

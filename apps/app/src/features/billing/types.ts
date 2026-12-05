@@ -55,11 +55,15 @@ export type InvoiceRow = {
 
 /** GET /billing/usage. Everything derived server side; the UI only renders. */
 export type UsageSummary = {
+  /** The account owns a lifetime purchase, whatever plan it is on right now. */
+  ownsLifetime?: boolean;
   plan: {
     id: string;
     code: string;
     name: string;
     isFree: boolean;
+    /** The lifetime plan: bought once, nothing renews, nothing is billed. */
+    isLifetime?: boolean;
     overagePricePer1k: number | null;
     /** What the plan includes. The API enforces it; the UI only uses it to hide and explain. */
     entitlements: Plan["entitlements"];
@@ -184,4 +188,24 @@ export type CancelPreview = {
   featuresLost: { key: string; label: string }[];
   noPlanAfter?: { readOnlyDays: number; deleteAfterDays: number } | null;
   notes: string[];
+};
+
+/**
+ * The lifetime plan as `GET /plans` offers it (`meta.lifetime`): one payment,
+ * sold in price tiers with a fixed number of seats. Every number is the
+ * server's; the page computes nothing.
+ */
+export type LifetimeOffer = {
+  planName: string;
+  planDescription: string | null;
+  entitlements: Plan["entitlements"];
+  currency: string;
+  refundDays: number;
+  purchasable: boolean;
+  totalSeats: number;
+  seatsTaken: number;
+  seatsLeft: number;
+  /** Null when every seat is sold. */
+  current: { tier: number; priceCents: number; seatsLeftInTier: number } | null;
+  tiers: { tier: number; priceCents: number; seats: number; seatsLeft: number }[];
 };

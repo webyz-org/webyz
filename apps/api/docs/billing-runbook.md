@@ -244,7 +244,7 @@ in the code. Here they are not, so most of it is one command or nothing:
 
 Done: live API key and client token in the hosted environment; destination
 `ntfset_01m22r76yxmjjbfg0qhh5y5nyx` at `https://api.webyz.io/api/v1/paddle/webhook`
-with all 15 events and its secret synced; IP allowlist enforced (a POST from a
+with all 15 events (17 since the lifetime plan added `adjustment.created` and `adjustment.updated`; re-run `setup.ts --webhook`) and its secret synced; IP allowlist enforced (a POST from a
 non-Paddle address answers 403); pricing final; catalogue created (3 products,
 6 prices) and the ids on the `plans` rows; `GET /plans` reports every paid plan
 purchasable. Not done, dashboard only: verification, currencies conversion
@@ -353,6 +353,81 @@ ORDER BY s.restricted_at;
 SELECT kind, count(*), max(sent_at) FROM billing_notifications
 WHERE kind LIKE 'no_plan%' OR kind = 'free_plan_retired' GROUP BY kind;
 ```
+
+## 3b. The lifetime (Founder) plan
+
+One payment, the `founder` plan for good (`core/billing/lifetime`). Numbers
+live in `BILLING_CONFIG.lifetime` and the `founder` entry of
+`plans.config.ts`: 4 tiers of 25 seats at 59, 79, 99 and 129 USD, 100 seats in
+all; 500,000 events a month, 10 sites, 5 seats, 2 years of history, 20
+monitors, every feature. It is a hard limit: no card on file, so a month over
+the allowance pauses collection until the next month (80 / 90 / 100% emails),
+and nothing is ever billed.
+
+How it works:
+
+- **Paddle side**: one product and one one-time price per tier (no billing
+  cycle), created by `scripts/paddle/setup.ts` and written onto
+  `lifetime_tiers.provider_price_id`. The checkout creates a transaction and
+  no subscription.
+- **Seat counter**: a seat is a `lifetime_purchases` row that is PAID, or
+  PENDING and not expired (a checkout held for 30 minutes so the price shown
+  is the price paid). `GET /plans` `meta.lifetime` serves the live count. A
+  refund returns the seat, which can reopen a cheaper tier.
+- **Grant**: `transaction.paid` / `transaction.completed` for a transaction
+  with no subscription whose line price is a tier price. The purchase becomes
+  PAID (unique on the transaction id) and the account gets a local ACTIVE row
+  on the Founder plan, replacing its trial, free or no-plan row. A price id is
+  not a ticket: a payment is honoured only if the account holds a reservation
+  at that tier (or held one within 30 minutes of its lapse), or a seat is
+  still on offer at that price or less. A payment on a sold tier's price, on a
+  sold-out offer, or a second one from an owner gets no plan and is logged as
+  a refund to make.
+- **Revoke**: `adjustment.created` / `adjustment.updated`. The refund state is
+  read from Paddle: a full approved refund or a standing chargeback ends the
+  purchase and the account falls to Free (or no plan, 3a). A partial refund
+  keeps the plan. A chargeback later reversed restores the purchase and the
+  plan; a refund is final.
+- **Fallback**: an account holding a PAID purchase never lands on the fallback
+  row. If it subscribes to a larger plan on top and that ends, `assignFreePlan`
+  puts it back on Founder.
+
+Before selling it live:
+
+1. `npx tsx scripts/paddle/setup.ts --dry-run`, then for real with
+   `ALLOW_LIVE=1`. Check with `probe.ts`: four `founder tier N` lines, each
+   with a price id.
+2. Re-run `setup.ts --webhook <url>`: the destination must carry
+   `adjustment.created` and `adjustment.updated`, or a refund never revokes.
+   `probe.ts` reports missing events.
+3. The pricing page, terms and refund page must state the offer (30 day
+   refund, what "lifetime" means, the export and self-host exit) before the
+   first sale.
+
+Refunds are given in the Paddle dashboard (Transactions > the transaction >
+Refund, full amount). Nothing is done on this server: the webhook revokes.
+
+Log lines that need a person (all start `[lifetime] ANOMALY`):
+
+- "paid ... for a lifetime seat that was not on offer": the tier it paid is
+  sold, the offer is sold out, or the account already owns one. No plan was
+  given. Refund the transaction in Paddle;
+- "paid with a discount": a discount code was used on a tier price. Check the
+  code was meant for it; keep discount codes restricted to specific prices;
+- a lifetime payment while a provider subscription is live: the checkout
+  refuses this, so it means a checkout opened before the subscription; cancel
+  the subscription at Paddle if the customer wants the plan now;
+
+Once a tier is sold out, archive its price in Paddle (Catalog > the price >
+Archive) so nobody can pay it at all; the server refuses such payments either
+way, but archiving saves the refund.
+
+A paid lifetime transaction that matches no account fails its webhook (status
+FAILED in `billing_events`, redelivered by Paddle): grant by hand or refund.
+
+Not yet exercised against Paddle: the one-time checkout in the sandbox, and a
+real refund adjustment. Everything above is tested against the fake provider
+and Postgres (`lifetime.test.ts`, `lifetime.db.test.ts`).
 
 ## 4. Periods
 

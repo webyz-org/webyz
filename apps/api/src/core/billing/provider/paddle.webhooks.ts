@@ -7,6 +7,7 @@ import {
   recordInvoice,
   syncSubscription,
 } from "../subscription/lifecycle.service.js";
+import { grantLifetimeForTransaction, revokeLifetimeIfRefunded } from "../lifetime/lifetime.service.js";
 
 /**
  * Paddle event -> domain lifecycle calls. The only place Paddle event names are
@@ -35,6 +36,10 @@ export const PADDLE_HANDLED_EVENT_TYPES: ReadonlySet<string> = new Set([
   "transaction.past_due",
   "transaction.canceled",
   "transaction.revised",
+  // Refunds and chargebacks. Only a lifetime purchase acts on them (a full
+  // refund ends it); for a subscription Paddle's own events carry the outcome.
+  "adjustment.created",
+  "adjustment.updated",
 ]);
 
 /** The subset of a Paddle notification body the handlers need. */
@@ -42,6 +47,8 @@ type Notified = {
   id?: string;
   subscription_id?: string | null;
   subscriptionId?: string | null;
+  transaction_id?: string | null;
+  transactionId?: string | null;
   custom_data?: Record<string, unknown> | null;
   customData?: Record<string, unknown> | null;
 };
@@ -106,6 +113,17 @@ export const handlePaddleEvent = async (
       await recordInvoice(ctx, invoice);
       const subId = invoice.providerSubscriptionId ?? subscriptionIdOf(payload);
       if (subId) await markPaymentSucceeded(ctx, subId);
+      // A paid transaction with no subscription may be a lifetime purchase;
+      // the line price decides (core/billing/lifetime).
+      else await grantLifetimeForTransaction(ctx, invoice, new Date(), provider);
+      return;
+    }
+
+    case "adjustment.created":
+    case "adjustment.updated": {
+      const transactionId = payload.transactionId ?? payload.transaction_id;
+      if (!transactionId) return;
+      await revokeLifetimeIfRefunded(ctx, provider, transactionId);
       return;
     }
 

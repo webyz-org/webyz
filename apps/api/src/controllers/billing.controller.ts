@@ -16,6 +16,7 @@ import { getBillingProvider, hasBillingProvider } from "../core/billing/provider
 import { processWebhookEvent } from "../core/billing/webhooks/webhook.service.js";
 import { getUsageSummary } from "../core/billing/usage/usage.service.js";
 import { setSpendCap } from "../core/billing/spend-cap/spend-cap.service.js";
+import { startLifetimeCheckout } from "../core/billing/lifetime/lifetime.service.js";
 import { cancelPendingChange, previewCancellation, previewPlanChange } from "../core/billing/subscription/plan-change.service.js";
 
 /** The customer's invoices from the provider, newest first, with hosted links. */
@@ -114,6 +115,16 @@ export const checkoutController = async (
     planId,
     billingCycle,
   );
+  return sendResponse(reply, checkout);
+};
+
+/**
+ * Checkout for the lifetime plan: holds the next seat at the current tier's
+ * price and answers with what the browser needs to open the overlay.
+ */
+export const lifetimeCheckoutController = async (request: FastifyRequest, reply: FastifyReply) => {
+  if (!hasBillingProvider()) throw badRequest("Billing is not enabled on this server yet.");
+  const checkout = await startLifetimeCheckout(request.ctx, getBillingProvider(), request.session.userId);
   return sendResponse(reply, checkout);
 };
 

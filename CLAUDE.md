@@ -432,7 +432,8 @@ Geo data lives in `apps/api/geo/`. `core/geo/geo-loader.service.ts` opens `geo/G
 
 Models: `User`, `Session`, `PasswordResetToken`, `ApiKey`, `DeletedAccount`, `Website`, `Goal`, `Funnel`,
 `FunnelStep`, `SearchConsoleConnection`, `SiteImport`, `Plan`, `Subscription`,
-`BillingPeriodUsage`, `UsageRecord`, `UptimeMonitor`, `UptimeIncident`.
+`BillingPeriodUsage`, `UsageRecord`, `LifetimeTier`, `LifetimePurchase`,
+`UptimeMonitor`, `UptimeIncident`.
 
 Goals (event or exact page path, XOR) are managed in site settings; funnels
 (2-8 ordered steps of the same shape) are managed on the Conversions page.
@@ -692,6 +693,30 @@ sitemap and canonical URLs. First deployed
   them all. With the switch on, which is every self-hosted install, nothing
   differs from before. Tests pin the policy with `setNoPlanPolicyForTests`;
   job-wide functions take a `scope` and database tests MUST pass it.
+- The lifetime plan (`core/billing/lifetime/`, runbook 3b; plan code `founder`,
+  numbers in `BILLING_CONFIG.lifetime`): one payment on a one-time Paddle
+  price, no provider subscription. The entitlement is a PAID
+  `lifetime_purchases` row; the plan is an ordinary local ACTIVE row on the
+  `founder` plan, a hard limit rolled monthly by `rollLocalUsagePeriods` like a
+  free row (`isFree` is false for it: `isFreeDefinition` excludes `lifetime`).
+  `startLifetimeCheckout` reserves a seat under an advisory lock (PENDING row,
+  30 minutes) so the tier price shown is the price paid; seats taken are PAID
+  plus unexpired PENDING, and `lifetime.ts` `lifetimeOffer` is the only tier
+  arithmetic. `grantLifetimeForTransaction` runs for every paid transaction
+  without a subscription and decides by the line's price id (tier) and the
+  provider customer (owner); checkout custom data is only a hint. A price id
+  is not a ticket: with no reservation (current or within the 30 minute
+  grace) the payment is honoured only while a seat is on offer at that price
+  or less, else `rejected_refund_due` (logged ANOMALY, no plan). A chargeback
+  reversed restores the purchase.
+  `revokeLifetimeIfRefunded` runs on `adjustment.*` events and reads the
+  refund state from the provider (`BillingProvider.getRefundState`): a full
+  refund or chargeback ends it, a partial refund does not. `assignFreePlan`
+  gives a holder the lifetime plan instead of the fallback row, which is how a
+  holder who subscribed on top comes back to it. Both writers take the user
+  row lock. Not yet run against Paddle (sandbox or live); the fake provider's
+  `completeOneTimePurchase`, `refund` and `chargeback` stand in. Deleting the
+  account deletes the purchase with it.
 - Plan changes (`core/billing/subscription/plan-change.service.ts`): a higher
   plan, or monthly to annual, is an upgrade and applies now with provider
   proration (`prorated_immediately`, `on_payment_failure: prevent_change`, so

@@ -78,6 +78,11 @@ export const exportAccountData = async (ctx: AppContext, userId: string) => {
           },
         },
       },
+      lifetimePurchases: {
+        where: { status: { in: ["PAID", "REFUNDED"] } },
+        orderBy: { createdAt: "asc" },
+        select: { tier: true, priceCents: true, status: true, paidAt: true, refundedAt: true },
+      },
       subscriptions: {
         orderBy: { createdAt: "asc" },
         select: {
@@ -116,7 +121,7 @@ export const exportAccountData = async (ctx: AppContext, userId: string) => {
     }
   }
 
-  const { providerCustomerId: _omit, websites, subscriptions, sessions, apiKeys, ...account } = user;
+  const { providerCustomerId: _omit, websites, subscriptions, lifetimePurchases, sessions, apiKeys, ...account } = user;
 
   return {
     format: "webyz-account-export/1",
@@ -124,6 +129,7 @@ export const exportAccountData = async (ctx: AppContext, userId: string) => {
     account,
     websites,
     subscriptions: subscriptions.map(({ plan, ...s }) => ({ ...s, planCode: plan.code, planName: plan.name })),
+    lifetimePurchases,
     sessions,
     apiKeys,
     invoices,

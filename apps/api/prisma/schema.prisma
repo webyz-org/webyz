@@ -35,6 +35,7 @@ model User {
   sessions      Session[]
   websites      Website[]
   subscriptions Subscription[]
+  lifetimePurchases LifetimePurchase[]
   resetTokens   PasswordResetToken[]
   apiKeys       ApiKey[]
   verifications EmailVerificationToken[]
@@ -558,6 +559,58 @@ enum UsageReportStatus {
 enum BillingCycle {
   MONTHLY
   YEARLY
+}
+
+/// One price tier of the lifetime (Founder) offer: `seats` purchases at
+/// `priceCents`, sold in tier order. Seeded from BILLING_CONFIG.lifetime, which
+/// is the only place the numbers are written. `providerPriceId` is the
+/// one-time Paddle price, environment specific, written by
+/// scripts/paddle/setup.ts; null means the tier cannot be bought here.
+model LifetimeTier {
+  tier            Int     @id
+  priceCents      Int     @map("price_cents")
+  seats           Int
+  providerPriceId String? @unique @map("provider_price_id")
+
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("lifetime_tiers")
+}
+
+/// One lifetime purchase, and one seat of the offer while it is PENDING
+/// (unexpired) or PAID. PENDING is a seat held while a checkout is open, so the
+/// price a customer is shown is the price they pay. PAID is the entitlement:
+/// the account's fallback plan is the lifetime plan while it holds one
+/// (core/billing/lifetime). REFUNDED gives the seat back.
+model LifetimePurchase {
+  id     String @id @default(uuid())
+  userId String @map("user_id")
+
+  tier       Int
+  priceCents Int                    @map("price_cents")
+  status     LifetimePurchaseStatus @default(PENDING)
+
+  /// The Paddle transaction that paid for it (txn_...). Unique, so a
+  /// redelivered webhook cannot grant twice.
+  providerTransactionId String? @unique @map("provider_transaction_id")
+
+  /// A PENDING row stops holding a seat at this time.
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  paidAt     DateTime? @map("paid_at") @db.Timestamptz(6)
+  refundedAt DateTime? @map("refunded_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status, expiresAt])
+  @@map("lifetime_purchases")
+}
+
+enum LifetimePurchaseStatus {
+  PENDING
+  PAID
+  REFUNDED
 }
 
 enum SubscriptionStatus {

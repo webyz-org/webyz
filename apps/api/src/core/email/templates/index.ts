@@ -368,6 +368,44 @@ export const planEndedEmail = (
   );
 };
 
+export const lifetimeGrantedEmail = (
+  to: string,
+  data: { name: string; planName: string; includedEvents: number; sites: number; refundDays: number },
+): EmailMessage =>
+  notice(
+    to,
+    `You own the Webyz ${data.planName} plan`,
+    `The ${data.planName} plan is yours`,
+    [
+      `Hi ${data.name},`,
+      `Thank you. Your payment went through and your account is on the ${data.planName} plan for as long as Webyz runs. There is nothing to renew and nothing more to pay.`,
+      `It includes ${formatCount(data.includedEvents)} events a month, up to ${data.sites} websites and every feature, including the ones we add later. If a month's traffic passes the allowance, collection pauses until the next month starts; we email you before that happens, and nothing is ever billed.`,
+      `If it is not for you, reply to this email within ${data.refundDays} days for a full refund. Your receipt comes separately from Paddle, our payment provider.`,
+    ],
+    { href: BILLING_URL, label: "Open billing" },
+  );
+
+export const lifetimeRefundedEmail = (
+  to: string,
+  data: { name: string; planName: string; chargedBack: boolean; noPlan: boolean },
+): EmailMessage =>
+  notice(
+    to,
+    `Your Webyz ${data.planName} plan has ended`,
+    `Your ${data.planName} plan has ended`,
+    [
+      `Hi ${data.name},`,
+      data.chargedBack
+        ? `The payment for your ${data.planName} plan was reversed by your card issuer, so the plan has ended.`
+        : `Your ${data.planName} purchase has been refunded in full, so the plan has ended.`,
+      data.noPlan
+        ? "Your account now has no plan and your sites have stopped collecting new data. Your dashboards stay readable and exportable for a while; we will email you before anything changes."
+        : "Your account is back on the Free plan. Nothing has been deleted.",
+      "If this was a mistake, reply to this email and we will sort it out.",
+    ],
+    { href: BILLING_URL, label: "Open billing" },
+  );
+
 export const dashboardLockWarningEmail = (
   to: string,
   data: { name: string; daysLeft: number; readOnlyUntil: Date; deleteAt: Date },

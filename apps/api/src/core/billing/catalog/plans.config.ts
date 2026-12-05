@@ -28,6 +28,12 @@ export type PlanDefinition = {
   monthlyPrice: number;
   overagePricePer1k: number | null;
   isPublic: boolean;
+  /**
+   * Bought once, not subscribed to (core/billing/lifetime). Its price is the
+   * tier list in BILLING_CONFIG.lifetime, so monthlyPrice is 0 here, and it is
+   * a hard limit like the free plan: no card on file means no overage.
+   */
+  lifetime?: boolean;
   entitlements: Entitlements;
 };
 
@@ -120,6 +126,34 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
       retention_days: 1_825,
       team_members: UNLIMITED,
       uptime_monitors: 100,
+      uptime_checks_per_hour: 60,
+      realtime: true,
+      goals: true,
+      funnels: true,
+      journeys: true,
+      search_console: true,
+      public_dashboards: true,
+      custom_events: true,
+      api_access: true,
+      exports: true,
+    },
+  },
+  {
+    code: "founder",
+    name: "Founder",
+    description: "Pay once, keep Webyz for good. Every feature, for the first 100 customers.",
+    monthlyPrice: 0,
+    overagePricePer1k: null,
+    // Not a card in the subscription grid: it is offered on its own, with a
+    // seat counter, by GET /plans `billing.lifetime`.
+    isPublic: false,
+    lifetime: true,
+    entitlements: {
+      sites: 10,
+      events_per_period: 500_000,
+      retention_days: 730,
+      team_members: 5,
+      uptime_monitors: 20,
       uptime_checks_per_hour: 60,
       realtime: true,
       goals: true,

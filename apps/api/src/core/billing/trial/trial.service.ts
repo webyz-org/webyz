@@ -64,7 +64,9 @@ export const startTrial = async (ctx: Deps, userId: string, now = new Date()) =>
   const paid = await prisma.subscription.count({
     where: { userId, providerSubscriptionId: { not: null } },
   });
-  if (!isTrialEligible(user, paid > 0)) return null;
+  // So does a lifetime purchase, whose plan is a local row a trial would retire.
+  const lifetime = await prisma.lifetimePurchase.count({ where: { userId, status: { in: ["PAID", "REFUNDED"] } } });
+  if (!isTrialEligible(user, paid > 0 || lifetime > 0)) return null;
 
   // A deleted account that already used its trial (or paid) leaves a tombstone
   // keyed by email hash; re-registering with the same address is not a new

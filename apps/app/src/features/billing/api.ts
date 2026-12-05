@@ -1,6 +1,6 @@
-import { get, post, put } from "../../lib/axios";
+import { get, getPaged, post, put } from "../../lib/axios";
 import type { CheckoutConfig, CheckoutHandle } from "../billing/paddle";
-import type { CancelPreview, ChangePreview, CurrentPlan, InvoiceRow, Plan, UsageSummary } from "./types";
+import type { CancelPreview, ChangePreview, CurrentPlan, InvoiceRow, LifetimeOffer, Plan, UsageSummary } from "./types";
 
 export const getUsageSummaryApi = () => get<UsageSummary>("/billing/usage");
 
@@ -22,6 +22,15 @@ export const setActiveSitesApi = (activeIds: string[]) =>
   post<{ limit: number; active: number }>("/websites/active", { activeIds });
 
 export const getPlansApi = () => get<Plan[]>("/plans");
+
+/** The lifetime offer rides on the plan list's metadata; null when there is none. */
+export const getLifetimeOfferApi = async () => {
+  const { meta } = await getPaged<Plan[]>("/plans");
+  return ((meta as { lifetime?: LifetimeOffer | null }).lifetime ?? null) as LifetimeOffer | null;
+};
+
+/** Hold the next lifetime seat and get what the browser needs to open its checkout. */
+export const createLifetimeCheckoutApi = () => post<CheckoutHandle>("/billing/lifetime/checkout");
 
 export const getMyPlanApi = () => get<CurrentPlan>("/plans/me");
 

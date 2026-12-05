@@ -13,6 +13,7 @@ import { notFound } from "../errors/http-errors.js";
 import { BILLING_CONFIG } from "../core/billing/catalog/billing.config.js";
 import { BILLING_ENABLED } from "../config/env.js";
 import { freePlanRetired } from "../core/billing/no-plan/no-plan.js";
+import { getLifetimeOffer } from "../core/billing/lifetime/lifetime.service.js";
 
 export const createPlanController = async (
   request: FastifyRequest,
@@ -55,8 +56,13 @@ export const getPlansController = async (
     ...plan,
     purchasable: !plan.isFree && BILLING_ENABLED && Boolean(plan.providerPriceMonthlyId),
   }));
+  // The lifetime plan is not a card in the grid (it is not public): it is
+  // offered on its own, with the live seat counter. Null when sold out of
+  // tiers or not seeded.
+  const lifetime = await getLifetimeOffer(request.ctx, { billingEnabled: BILLING_ENABLED });
   return sendResponse(reply, plans, {
     meta: {
+      lifetime,
       pricing: {
         status: BILLING_CONFIG.pricingFinal ? "final" : "placeholder",
         currency: BILLING_CONFIG.currency,

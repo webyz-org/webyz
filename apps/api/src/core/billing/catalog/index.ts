@@ -32,6 +32,10 @@ export const spendCapBoundsFor = (def: PlanDefinition) => {
   };
 };
 
+/** The free (fallback) plan: costs nothing and is not the lifetime plan. */
+export const isFreeDefinition = (def: PlanDefinition): boolean =>
+  def.monthlyPrice === 0 && def.overagePricePer1k === null && !def.lifetime;
+
 /**
  * The `plans` row for a catalog entry. The seed writes exactly this, so the
  * database never carries a number the catalog does not.
@@ -57,7 +61,7 @@ export const planRowFromCatalog = (def: PlanDefinition, sortOrder: number) => {
     spendCapMinCents: caps.minCents,
     spendCapMaxCents: caps.maxCents,
     entitlements: def.entitlements,
-    isFree: def.monthlyPrice === 0 && def.overagePricePer1k === null,
+    isFree: isFreeDefinition(def),
     isPublic: def.isPublic,
     isActive: true,
   };
@@ -84,6 +88,9 @@ export const validateCatalog = (catalog: readonly PlanDefinition[] = PLAN_CATALO
     if (def.overagePricePer1k !== null && def.overagePricePer1k <= 0) {
       problems.push(`plan "${def.code}" overage price must be positive or null`);
     }
+    if (def.lifetime && (def.monthlyPrice !== 0 || def.overagePricePer1k !== null)) {
+      problems.push(`plan "${def.code}" is a lifetime plan: it has no recurring price and no overage`);
+    }
     if (def.monthlyPrice === 0 && def.overagePricePer1k !== null) {
       problems.push(`plan "${def.code}" is free but bills overage`);
     }
@@ -93,12 +100,26 @@ export const validateCatalog = (catalog: readonly PlanDefinition[] = PLAN_CATALO
     }
   }
 
-  const free = catalog.filter((p) => p.monthlyPrice === 0 && p.overagePricePer1k === null);
+  const free = catalog.filter(isFreeDefinition);
   if (free.length !== 1) problems.push(`expected exactly one free plan, found ${free.length}`);
 
   if (!codes.has(BILLING_CONFIG.trial.planCode)) {
     problems.push(`trial plan "${BILLING_CONFIG.trial.planCode}" is not in the catalog`);
   }
+
+  const { lifetime } = BILLING_CONFIG;
+  const lifetimePlans = catalog.filter((p) => p.lifetime);
+  if (lifetimePlans.length > 1) problems.push(`expected at most one lifetime plan, found ${lifetimePlans.length}`);
+  if (lifetimePlans.length === 1 && lifetimePlans[0].code !== lifetime.planCode) {
+    problems.push(`lifetime plan "${lifetimePlans[0].code}" is not BILLING_CONFIG.lifetime.planCode`);
+  }
+  lifetime.tiers.forEach((tier, i) => {
+    if (!Number.isInteger(tier.seats) || tier.seats <= 0) problems.push(`lifetime tier ${i + 1} has no seats`);
+    if (!Number.isInteger(tier.priceCents) || tier.priceCents <= 0) problems.push(`lifetime tier ${i + 1} has no price`);
+    if (i > 0 && tier.priceCents <= lifetime.tiers[i - 1].priceCents) {
+      problems.push(`lifetime tier ${i + 1} is not priced above tier ${i}`);
+    }
+  });
 
   return problems;
 };

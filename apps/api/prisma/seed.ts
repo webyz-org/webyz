@@ -55,6 +55,16 @@ async function main() {
   });
   if (retired.count) console.log(`[seed] retired ${retired.count} plan(s) no longer in the catalog`);
 
+  // Lifetime tiers: numbers from the catalog, provider price ids left alone.
+  const tiers = BILLING_CONFIG.lifetime.tiers;
+  for (const [index, tier] of tiers.entries()) {
+    const data = { priceCents: tier.priceCents, seats: tier.seats };
+    await prisma.lifetimeTier.upsert({ where: { tier: index + 1 }, update: data, create: { tier: index + 1, ...data } });
+  }
+  // A tier removed from the catalog stops being sold; purchases keep their own tier and price.
+  await prisma.lifetimeTier.updateMany({ where: { tier: { gt: tiers.length } }, data: { seats: 0, providerPriceId: null } });
+  console.log(`[seed] ${tiers.length} lifetime tier(s)`);
+
   const total = await prisma.plan.count({ where: { isActive: true } });
   console.log(`[seed] done, ${total} active plans`);
 }
