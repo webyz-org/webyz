@@ -63,6 +63,19 @@ export const exportAccountData = async (ctx: AppContext, userId: string) => {
             },
           },
           searchConsole: { select: { googleEmail: true, propertyUri: true, createdAt: true } },
+          uptimeMonitors: {
+            orderBy: { createdAt: "asc" },
+            select: {
+              name: true,
+              url: true,
+              method: true,
+              intervalSeconds: true,
+              recipients: true,
+              paused: true,
+              status: true,
+              createdAt: true,
+            },
+          },
         },
       },
       subscriptions: {

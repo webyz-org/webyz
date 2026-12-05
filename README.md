@@ -44,6 +44,7 @@ Most sites need one page of numbers: how many people came, from where, what they
 - **Import your history** from Google Analytics 4 (connect and pick a property) or CSV files in Plausible's format (a Plausible export as it is, or any tool's data), up to five imports per site, and **export** the whole site as a zip of CSVs in the same format. Imported days are added to every report for the dates before Webyz began tracking, never double counted.
 - **Google Search Console** queries and rankings next to your traffic, pulled live from Google and never stored.
 - **Email reports** every week or month and **traffic spike alerts**, per site.
+- **Uptime monitoring**: request your important pages on a schedule, from every minute to once a day, and get an email when one goes down and when it recovers. Uptime, response times, 90 days of history and incidents per monitor, with no agent to install and no events used.
 - **Public dashboards** by unguessable link, optionally behind a password, embeddable in an iframe.
 - **Team members** per site, invited by email as admin or viewer.
 - **CSV export** of every breakdown and the time series, and a **read-only HTTP API** with personal keys.
@@ -91,6 +92,7 @@ Updating is `git pull`, then `docker compose pull && docker compose up -d` in `i
 | [Configuration](docs/configuration.md) | Every environment variable for the API and the dashboard |
 | [Tracker](docs/tracker.md) | Installing the script, options, custom events, automatic events, SPA routing, opt-out, what is collected |
 | [Importing](docs/importing.md) | Bringing a site's history from Google Analytics 4 or Plausible: what comes across and how it merges |
+| [Uptime monitoring](docs/uptime.md) | Monitors, what counts as down, alerts, plan limits, and what checking from one location can and cannot tell you |
 | [API](docs/api.md) | Authentication, endpoints, periods and filters, exports, errors, rate limits |
 | [Development](docs/development.md) | Running locally, tests, project layout, conventions, releases |
 | [Architecture](docs/architecture.md) | How events flow from the script to the dashboard, and why the data model looks the way it does |

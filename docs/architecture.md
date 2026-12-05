@@ -33,6 +33,10 @@ Every analytics endpoint sits under `/api/v1/:siteId/...`. A site-access plugin 
 
 Each breakdown has a basic query and a detailed one (adds bounce rate and duration) plus a totals query for percentages. Funnels are computed live with `windowFunnel` grouped by session. Journeys walk `sessions` and `events`. Realtime reads the last minutes and streams new events over server-sent events.
 
+## Uptime monitoring
+
+Monitors are rows in Postgres (configuration and current state); every check is a row in the ClickHouse table `uptime_checks`. A minute job in the API process takes the monitors that are due, requests each URL with a purpose-built client and moves the monitor through a small state machine: down only after several failures in a row, with the confirming check a minute after the first. That client is the only code that requests a host a customer chose, so it refuses private and internal addresses for the URL and every redirect, validates the address inside the connection's own DNS lookup, and never reads the response body. Checks run from one server; when a round fails and a couple of well-known hosts do not answer either, the round is discarded as the server's own network. Checks are not events: they are never billed and never read by analytics. See the [uptime guide](uptime.md).
+
 ## Auth
 
 Cookie sessions, not JWT: a `webyz_session` cookie is validated against Postgres with a Redis cache. The same plugin accepts `Authorization: Bearer wbz_...` personal API keys, stored as SHA-256 hashes, read-only by construction (any non-GET is refused before the handler) and gated by the plan's `api_access` entitlement on every use. Google OAuth is optional and switched off until its client is configured.

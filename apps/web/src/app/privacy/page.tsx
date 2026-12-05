@@ -129,6 +129,11 @@ export default function PrivacyPage() {
                   Search Console access. Search data is fetched live and cached for ten minutes, never stored;
                 </li>
                 <li>
+                  if you add uptime monitors, the addresses you ask us to check, the names you give them, the email
+                  addresses you choose to alert, and the result of each check (the time, the status and how long the
+                  response took). Checks are requests our server makes to your pages; they involve no visitor;
+                </li>
+                <li>
                   if you create API keys, a name you give each key and a hash of the key itself. The key is shown to
                   you once and is not stored in a form we can read;
                 </li>

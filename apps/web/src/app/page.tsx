@@ -42,6 +42,7 @@ const VIEWS = [
   { icon: "eye", title: "Pages, entry points and exits" },
   { icon: "globe", title: "Realtime visitors on a globe or map" },
   { icon: "route", title: "Journeys, goals and funnels" },
+  { icon: "pulse", title: "Uptime monitoring, with an email when a page goes down" },
 ] as const;
 
 const AUDIENCES = [

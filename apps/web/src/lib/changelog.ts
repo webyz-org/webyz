@@ -47,6 +47,35 @@ export const sortItems = (items: readonly ChangeItem[]): ChangeItem[] =>
 
 export const RELEASES: Release[] = [
   {
+    slug: "uptime-monitoring",
+    date: "2026-12-05",
+    title: "Uptime monitoring",
+    summary:
+      "Webyz can now watch the pages that matter and email you when one stops answering. It sits beside your analytics, on every plan, with nothing to install.",
+    items: [
+      {
+        kind: "new",
+        text: "Uptime monitors. Open a site, choose Uptime and add a URL: the home page, the checkout, an API health endpoint. Webyz requests it on a schedule, from every minute to once a day, and emails you when it goes down and again when it recovers, with how long it was down. An expired certificate counts as down.",
+      },
+      {
+        kind: "new",
+        text: "One failed check is not an outage. A failure is checked again a minute later, and only repeated failures open an incident, so a dropped connection does not wake you up. You get two emails per outage and nothing in between.",
+      },
+      {
+        kind: "new",
+        text: "For each monitor: uptime over 24 hours, 7, 30 or 90 days, average and 95th percentile response time with a chart, one bar per day for the last 90 days, and every incident with its start, its duration and what the check saw. You can also mark a response as slow above a threshold of your choosing.",
+      },
+      {
+        kind: "new",
+        text: "Monitors are included on every plan and never count as events: 1 on Free checked every 5 minutes at the fastest, and 5, 20 and 50 on Starter, Growth and Business, checked as often as every minute. Checks run from one location for now, which the uptime guide in the docs explains honestly.",
+      },
+      {
+        kind: "fixed",
+        text: "Background jobs that run every minute sometimes skipped a minute, so resuming an interrupted import or tidying an expired export could take a minute longer than it should.",
+      },
+    ],
+  },
+  {
     slug: "privacy-and-pages-fixes",
     date: "2026-11-19",
     title: "Two fixes: a privacy correction and a blank row",
