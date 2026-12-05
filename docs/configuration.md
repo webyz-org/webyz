@@ -52,6 +52,8 @@ Every setting is an environment variable. The API reads `apps/api/.env` in devel
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `UPTIME_CHECKS` | `on` | The `uptime-checks` job runs every minute in the API process and requests the monitors that are due ([guide](uptime.md)). `off` stops it; monitors and their history stay as they are. |
+| `FREE_PLAN` | `on` | `on` keeps the Free plan: an account whose trial or paid plan ends drops to it. `off` retires it, for an operator who sells plans: such an account then has no plan, so collection stops, its dashboards stay readable for 30 days, and its sites and their analytics are deleted after 60 days, with an email before each step ([self-hosting](self-hosting.md#plans-on-a-self-hosted-install)). It deletes data on a schedule, so it is never switched on by anything else, it does nothing at all without a working mail provider (`RESEND_API_KEY`), and it needs `FREE_PLAN_RETIRED_AT`. Leave it `on` unless you run a paid service. |
+| `FREE_PLAN_RETIRED_AT` | unset | Required with `FREE_PLAN=off`: the ISO 8601 instant the switch was turned off, for example `2026-12-20T09:00:00Z`. Accounts on Free before it are emailed and moved to a fresh trial; accounts that lose a plan after it have no plan. The server refuses to start when it is missing, unreadable or in the future. Never change it once set. |
 | `UPTIME_CANARY_URLS` | `https://www.cloudflare.com/`, `https://www.google.com/generate_204` | Checks run from this one server, so when a check fails the job first requests these hosts. If none answers, the fault is this server's network: the round's failures are discarded and nobody is emailed. Comma-separated; `off` skips the cross-check. The requests carry no customer data. |
 
 ### Email

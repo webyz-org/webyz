@@ -77,4 +77,28 @@ export const BILLING_CONFIG = {
     /** Days after a failed payment before ingest is restricted. */
     graceDays: 14,
   },
+
+  /**
+   * What happens to an account with no plan, when the free plan is retired
+   * (FREE_PLAN=off; core/billing/no-plan). Day 0 is the moment the account
+   * lost its plan: collection stops at once.
+   */
+  noPlan: {
+    /** The dashboard and exports stay readable this long. */
+    readOnlyDays: 30,
+    /** Sites and their analytics are deleted this many days after day 0. */
+    deleteAfterDays: 60,
+    /** Days before the dashboard locks at which the customer is warned. */
+    lockWarningDaysBefore: 3,
+    /** Days before deletion at which the customer is warned, each once. */
+    deleteWarningDaysBefore: [7, 1] as readonly number[],
+    /**
+     * Deletion never runs unless the first deletion warning was delivered at
+     * least this many days earlier: an outage at the mail provider postpones
+     * deletion, it never lets data go unannounced.
+     */
+    minDaysBetweenWarningAndDelete: 6,
+    /** Accounts moved off the legacy free plan per hourly run. */
+    retirementBatch: 50,
+  },
 } as const;

@@ -12,6 +12,7 @@ import {
 import { notFound } from "../errors/http-errors.js";
 import { BILLING_CONFIG } from "../core/billing/catalog/billing.config.js";
 import { BILLING_ENABLED } from "../config/env.js";
+import { freePlanRetired } from "../core/billing/no-plan/no-plan.js";
 
 export const createPlanController = async (
   request: FastifyRequest,
@@ -48,7 +49,8 @@ export const getPlansController = async (
   request: FastifyRequest,
   reply: FastifyReply,
 ) => {
-  const rows = await getAllActivePlans(request.ctx);
+  // With the free plan retired the fallback row is not something to offer.
+  const rows = (await getAllActivePlans(request.ctx)).filter((plan) => !(plan.isFree && freePlanRetired()));
   const plans = rows.map((plan) => ({
     ...plan,
     purchasable: !plan.isFree && BILLING_ENABLED && Boolean(plan.providerPriceMonthlyId),
@@ -62,6 +64,12 @@ export const getPlansController = async (
       },
       billing: {
         enabled: BILLING_ENABLED,
+        // False once the free plan is retired: after the trial an account
+        // needs a paid plan, and both pricing pages say so from this.
+        freePlan: !freePlanRetired(),
+        noPlan: freePlanRetired()
+          ? { readOnlyDays: BILLING_CONFIG.noPlan.readOnlyDays, deleteAfterDays: BILLING_CONFIG.noPlan.deleteAfterDays }
+          : null,
         purchasable: plans.some((p) => p.purchasable),
         trial: BILLING_CONFIG.trial.enabled
           ? { days: BILLING_CONFIG.trial.days, planCode: BILLING_CONFIG.trial.planCode }

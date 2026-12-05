@@ -4,6 +4,7 @@ import { AppContext } from "../../lib/context.js";
 import { badRequest, conflict, notFound } from "../../errors/http-errors.js";
 import { hasAnyEventQuery } from "../../db/clickhouse/event.js";
 import { purgeWebsiteAnalytics } from "../../db/clickhouse/website.js";
+import { planRequired } from "../../errors/domain-errors.js";
 import { reconcileRestriction } from "../billing/state/restriction.service.js";
 import {
   getEntitlements,
@@ -62,7 +63,9 @@ export const createWebsite = async (
 
   // Enforce the plan's website allowance. Without this a free account could
   // add unlimited sites and bypass the per-site event quota entirely.
-  const { planName, entitlements } = await getEntitlements(ctx, userId);
+  const { planName, entitlements, noPlan } = await getEntitlements(ctx, userId);
+  // Nothing is added to an account without a plan: the site could not collect.
+  if (noPlan) throw planRequired("This account has no plan. Choose a plan to add a website.");
   const siteLimit = getLimit(entitlements, "sites");
   const existingCount = await ctx.prisma.website.count({ where: { userId } });
 

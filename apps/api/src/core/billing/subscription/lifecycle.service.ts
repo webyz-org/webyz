@@ -3,6 +3,7 @@ import { Prisma, type SubscriptionStatus } from "../../../generated/prisma/clien
 import { BILLING_CONFIG } from "../catalog/billing.config.js";
 import { invalidateEntitlements } from "../entitlements/entitlement.service.js";
 import { assignFreePlan } from "../free-plan.service.js";
+import { freePlanRetired } from "../no-plan/no-plan.js";
 import { notifyOnce } from "../notifications/notification.service.js";
 import { reconcileRestriction } from "../state/restriction.service.js";
 import { reconcileSitesToLimit } from "./site-limit.service.js";
@@ -200,6 +201,9 @@ export const syncSubscription = async (
   const retiredIds: string[] = [];
 
   await prisma.$transaction(async (tx) => {
+    // The account's row lock, shared with assignFreePlan and the restriction
+    // writer, so a fallback row cannot be created beside the one landing here.
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
     const row = existing
       ? await tx.subscription.update({ where: { id: existing.id }, data })
       : await tx.subscription.create({ data });
@@ -298,6 +302,13 @@ export const endSubscription = async (ctx: AppContext, providerSubscriptionId: s
   // non-payment come back on.
   await reconcileRestriction(ctx, sub.userId);
   await invalidateEntitlements(ctx, sub.userId);
+  if (freePlanRetired()) {
+    // No plan: every site is paused by the restriction, none is made inactive,
+    // so buying a plan again resumes them all. The hourly no-plan job sends
+    // the notice and runs the clock.
+    console.log(`[subscription] ${providerSubscriptionId} ended, user ${sub.userId} has no plan; collection is paused`);
+    return;
+  }
   const { restricted } = await reconcileSitesToLimit(ctx, sub.userId, "PLAN_CHANGE");
   console.log(`[subscription] ${providerSubscriptionId} ended, user ${sub.userId} back on free; ${restricted.length} site(s) made inactive`);
 };

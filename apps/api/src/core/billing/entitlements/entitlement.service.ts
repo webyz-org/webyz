@@ -7,6 +7,7 @@ import {
   type LimitKey,
 } from "../catalog/entitlements.schema.js";
 import { getLimit, hasFeature } from "../catalog/entitlements.schema.js";
+import { isNoPlanRow, noPlanTimeline } from "../no-plan/no-plan.js";
 
 export { getLimit, hasFeature };
 export type { Entitlements, FeatureKey, LimitKey };
@@ -27,7 +28,18 @@ export type ResolvedEntitlements = {
   planName: string;
   subscriptionId: string | null;
   entitlements: Entitlements;
+  /**
+   * Set when the account has no plan (core/billing/no-plan): ISO instants at
+   * which its dashboards lock and its sites are deleted. Absent on a copy
+   * cached by an older release, which reads as "has a plan" for at most the
+   * cache's minute.
+   */
+  noPlan?: { readOnlyUntil: string; deleteAt: string } | null;
 };
+
+/** True once a no-plan account's read-only period is over. */
+export const isDashboardLocked = (resolved: Pick<ResolvedEntitlements, "noPlan">, now: Date = new Date()) =>
+  Boolean(resolved.noPlan) && now.getTime() >= new Date(resolved.noPlan!.readOnlyUntil).getTime();
 
 /**
  * What a user is allowed right now: user -> live subscription -> plan ->
@@ -78,7 +90,11 @@ const resolveEntitlements = async (
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
-      plan: { select: { id: true, code: true, name: true, entitlements: true } },
+      status: true,
+      createdAt: true,
+      restriction: true,
+      restrictedAt: true,
+      plan: { select: { id: true, code: true, name: true, entitlements: true, isFree: true } },
     },
   });
 
@@ -86,11 +102,43 @@ const resolveEntitlements = async (
     subscription?.plan ??
     (await prisma.plan.findFirst({
       where: { isFree: true },
-      select: { id: true, code: true, name: true, entitlements: true },
+      select: { id: true, code: true, name: true, entitlements: true, isFree: true },
     }));
 
   if (!plan) {
     throw new Error("No free plan configured; run prisma:seed");
+  }
+
+  // No plan: the fallback row grants nothing. Its numbers still answer limit
+  // checks (nothing may be added to such an account anyway), but nothing may
+  // keep running on its behalf, so uptime monitors are parked, not deleted.
+  let entitlements = parseEntitlements(plan.entitlements);
+  const isNoPlan = subscription !== null && isNoPlanRow(subscription);
+  // The clock is the restriction's own stamp; a row not stamped yet started now.
+  const timeline = isNoPlan
+    ? noPlanTimeline(subscription.restriction === "NO_PLAN" && subscription.restrictedAt ? subscription.restrictedAt : new Date())
+    : null;
+  const noPlan = timeline
+    ? { readOnlyUntil: timeline.readOnlyUntil.toISOString(), deleteAt: timeline.deleteAt.toISOString() }
+    : null;
+
+  if (isNoPlan) {
+    // Read-only means the customer can still see and export what they had.
+    // History and exports therefore follow the plan that ended, not the
+    // fallback row, whose short retention would hide most of the data in the
+    // weeks before it is deleted.
+    const ended = await prisma.subscription.findFirst({
+      where: { userId, id: { not: subscription.id }, plan: { isFree: false } },
+      orderBy: { createdAt: "desc" },
+      select: { plan: { select: { entitlements: true } } },
+    });
+    const had = ended ? parseEntitlements(ended.plan.entitlements) : null;
+    entitlements = {
+      ...entitlements,
+      retention_days: Math.max(entitlements.retention_days, had?.retention_days ?? 0),
+      exports: entitlements.exports || Boolean(had?.exports),
+      uptime_monitors: 0,
+    };
   }
 
   return {
@@ -98,6 +146,7 @@ const resolveEntitlements = async (
     planCode: plan.code,
     planName: plan.name,
     subscriptionId: subscription?.id ?? null,
-    entitlements: parseEntitlements(plan.entitlements),
+    entitlements,
+    noPlan,
   };
 };

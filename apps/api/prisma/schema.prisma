@@ -337,6 +337,8 @@ enum SubscriptionRestriction {
   SPEND_CAP
   PAYMENT_FAILED
   TRIAL_ENDED
+  // The free plan is retired and the account has no plan (core/billing/no-plan).
+  NO_PLAN
 }
 
 /// One row per provider webhook event, inserted before processing. The

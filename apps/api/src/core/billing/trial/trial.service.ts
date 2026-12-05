@@ -5,6 +5,8 @@ import { parseEntitlements } from "../catalog/entitlements.schema.js";
 import { invalidateEntitlements, LIVE_STATUSES } from "../entitlements/entitlement.service.js";
 import { assignFreePlan } from "../free-plan.service.js";
 import { notifyOnce } from "../notifications/notification.service.js";
+import { freePlanRetired } from "../no-plan/no-plan.js";
+import { notifyNoPlanStarted } from "../no-plan/no-plan.service.js";
 import { reconcileRestriction } from "../state/restriction.service.js";
 import { reconcileSitesToLimit } from "../subscription/site-limit.service.js";
 import { closeOpenPeriods } from "../usage/aggregation.service.js";
@@ -132,6 +134,9 @@ export const startTrial = async (ctx: Deps, userId: string, now = new Date()) =>
       endsAt,
       includedEvents: ents.events_per_period,
       sites: ents.sites,
+      noPlan: freePlanRetired()
+        ? { readOnlyDays: BILLING_CONFIG.noPlan.readOnlyDays, deleteAfterDays: BILLING_CONFIG.noPlan.deleteAfterDays }
+        : undefined,
     }),
   });
   console.log(`[trial] started ${plan.code} trial for user ${userId} until ${endsAt.toISOString()}`);
@@ -226,6 +231,9 @@ export const sendTrialReminders = async (ctx: Deps, now = new Date(), scope?: Jo
           freeSites: freeEnts.sites,
           freeEvents: freeEnts.events_per_period,
           sitesOverFreeLimit: Math.max(0, t.user.websites.length - freeEnts.sites),
+          noPlan: freePlanRetired()
+            ? { readOnlyDays: BILLING_CONFIG.noPlan.readOnlyDays, deleteAfterDays: BILLING_CONFIG.noPlan.deleteAfterDays }
+            : undefined,
         }),
       });
       if (outcome === "sent") sent += 1;
@@ -235,9 +243,15 @@ export const sendTrialReminders = async (ctx: Deps, now = new Date(), scope?: Jo
 };
 
 /**
- * Trials past their end date move to Free. Nothing is deleted: sites beyond
- * the free limit are made inactive (oldest stay active) and the customer is
- * told which ones and how to change it.
+ * Trials past their end date move to the fallback row.
+ *
+ * With a free plan that row is Free: nothing is deleted, sites beyond the free
+ * limit are made inactive (oldest stay active) and the customer is told which
+ * ones and how to change it.
+ *
+ * With the free plan retired the row grants nothing: the restriction writer
+ * pauses every site (NO_PLAN) and the no-plan clock starts. No site is made
+ * inactive, so the day a plan is bought everything resumes as it was.
  */
 export const expireTrials = async (ctx: Deps, now = new Date(), scope?: JobScope) => {
   const { prisma } = ctx;
@@ -251,14 +265,31 @@ export const expireTrials = async (ctx: Deps, now = new Date(), scope?: JobScope
     // Settle the trial's period before the row leaves the live set, or the
     // usage sync never looks at it again and it stays OPEN forever.
     await closeOpenPeriods({ prisma }, t.id, now);
-    await prisma.subscription.update({
-      where: { id: t.id },
+    // Conditional: the list was read a moment ago, and a trial its owner has
+    // just paid for is no longer one.
+    const ended = await prisma.subscription.updateMany({
+      where: { id: t.id, status: "TRIALING" },
       data: { status: "CANCELED", canceledAt: now, restriction: "NONE", restrictedAt: null },
     });
+    if (ended.count === 0) continue;
     const free = await assignFreePlan({ prisma }, t.user.id);
     if (!free) continue;
+    // Something else is live already (a plan bought this instant): the account
+    // has a plan, so none of what follows applies to it.
+    if (free.planId === t.planId || free.providerSubscriptionId !== null) continue;
     await reconcileRestriction(ctx, t.user.id, now);
     await invalidateEntitlements(ctx, t.user.id);
+
+    if (freePlanRetired()) {
+      const row = await prisma.subscription.findUniqueOrThrow({
+        where: { id: free.id },
+        select: { id: true, restrictedAt: true, createdAt: true },
+      });
+      await notifyNoPlanStarted(ctx, { ...row, user: t.user }, { endedPlanName: t.plan.name, wasTrial: true });
+      count += 1;
+      console.log(`[trial] expired for user ${t.user.id}; the account has no plan and collection is paused`);
+      continue;
+    }
 
     const { restricted, limit } = await reconcileSitesToLimit(ctx, t.user.id, "TRIAL_ENDED");
     const freePlan = await prisma.plan.findUniqueOrThrow({ where: { id: free.planId } });

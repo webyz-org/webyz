@@ -182,6 +182,8 @@ Take a backup first if you might want the data back.
 
 The catalogue seeds Free, Starter, Growth and Business plans and every new account starts on a 30 day Growth trial, then drops to Free unless a paid subscription exists. With no Paddle keys, checkout is disabled and accounts end up on Free, whose event allowance pauses collection when reached. To lift limits for yourself, edit the free plan's `entitlements` and `event_limit` in the `plans` table, or change `apps/api/src/core/billing/catalog/plans.config.ts`, rebuild and re-run the seed. Making the free plan unlimited by default for self-hosters is on the roadmap.
 
+Leave `FREE_PLAN` at its default, `on`. Setting it to `off` retires the Free plan, which is meant for an operator who sells plans through Paddle: an account without a plan stops collecting, and its sites and their analytics are deleted 60 days later. On an install with no checkout that would leave your own account with no way back.
+
 ## Not covered
 
 Automated backups and restore drills, metrics and alerting beyond the health endpoints, multi-node ClickHouse, and Kubernetes manifests. Contributions on any of these are welcome.

@@ -21,6 +21,7 @@ import {
 
 import { useAuth, useLogout } from "../../features/auth/hooks/useAuth";
 import { useEntitlements } from "../../features/billing/hooks/useEntitlements";
+import { useUsageSummary } from "../../features/billing/hooks/useBilling";
 import {
   useSiteByDomain,
   useWebsites,
@@ -64,6 +65,18 @@ export default function MainLayout() {
 
   const { domain } = useParams<{ domain: string }>();
   const { site } = useSiteByDomain(domain);
+
+  // An account without a plan keeps readable dashboards for a while; after
+  // that the API refuses every analytics read (402 PLAN_REQUIRED), so the
+  // owner is shown where to go instead of a page of failed cards. Settings
+  // stay open: deleting a site or the account must always be possible.
+  const usage = useUsageSummary();
+  const access = usage.data?.access;
+  const dashboardsLocked =
+    access?.state === "NO_PLAN" &&
+    access.dashboardAllowed === false &&
+    site?.role === "owner" &&
+    !location.pathname.endsWith("/settings");
 
   const handleLogout = () => {
     logout(undefined, {
@@ -312,7 +325,24 @@ export default function MainLayout() {
         <SessionWatcher />
         {/* A page crash keeps the header, so the user can still navigate. */}
         <ErrorBoundary title="This page hit an error">
-          <Outlet />
+          {dashboardsLocked ? (
+            <div className="mx-auto max-w-lg px-4 py-24 text-center">
+              <h1 className="text-lg font-semibold">Your dashboards are locked</h1>
+              <p className="mt-2 text-sm text-text-secondary">
+                This account has no plan and its read-only period is over. Your data is still here
+                {access?.deleteAt ? ` until ${new Date(access.deleteAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}` : ""}
+                . Choose a plan to open your dashboards and resume tracking.
+              </p>
+              <Link
+                to="/settings/billing"
+                className="mt-6 inline-block rounded-md bg-brand px-4 py-2 text-sm font-medium text-white"
+              >
+                Choose a plan
+              </Link>
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </ErrorBoundary>
       </main>
     </div>

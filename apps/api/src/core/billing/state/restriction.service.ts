@@ -2,6 +2,7 @@ import type { AppContext } from "../../../lib/context.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { LIVE_STATUSES, invalidateEntitlements } from "../entitlements/entitlement.service.js";
 import { resolveSpendCap, usageWithCap } from "../spend-cap/spend-cap.service.js";
+import { isNoPlanRow } from "../no-plan/no-plan.js";
 import { decideRestriction, isQuotaReached, type RestrictionDecision, type RestrictionKind } from "./restriction.js";
 
 type Deps = Pick<AppContext, "prisma" | "redis">;
@@ -67,13 +68,14 @@ export const reconcileRestriction = async (ctx: Deps, userId: string, now: Date 
             capReached: isPayg && period !== null && usageWithCap(sub.plan, sub, { totalEvents: total, includedEvents: included }).capReached,
             quotaReached: !isPayg && period !== null && isQuotaReached(total, included),
             comped: sub.compedAt !== null,
+            noPlan: isNoPlanRow(sub),
           };
         })()
       : null;
 
     const decision = facts
       ? decideRestriction(facts, now)
-      : { restriction: "NONE" as const, blocked: false, reasons: { paymentFailed: false, capReached: false, quotaReached: false } };
+      : { restriction: "NONE" as const, blocked: false, reasons: { paymentFailed: false, capReached: false, quotaReached: false, noPlan: false } };
 
     let changed = false;
     if (sub && sub.restriction !== decision.restriction) {
@@ -81,7 +83,10 @@ export const reconcileRestriction = async (ctx: Deps, userId: string, now: Date 
         where: { id: sub.id },
         data: {
           restriction: decision.restriction,
-          restrictedAt: decision.restriction === "NONE" ? null : now,
+          // NO_PLAN's stamp is the clock deletion runs on, so it is the wall
+          // time of this write. `now` can be a provider event's own timestamp,
+          // and a replayed old event must not start that clock in the past.
+          restrictedAt: decision.restriction === "NONE" ? null : decision.restriction === "NO_PLAN" ? new Date() : now,
         },
       });
       changed = true;

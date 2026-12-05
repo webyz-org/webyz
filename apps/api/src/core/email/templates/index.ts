@@ -155,36 +155,73 @@ const formatDate = (d: Date) =>
 
 export const trialStartedEmail = (
   to: string,
-  data: { name: string; planName: string; days: number; endsAt: Date; includedEvents: number; sites: number },
-): EmailMessage => ({
-  to,
-  subject: `Your ${data.days}-day Webyz ${data.planName} trial has started`,
-  text: [
-    `Hi ${data.name},`,
-    "",
-    `For the next ${data.days} days you have the full ${data.planName} plan: ${formatCount(data.includedEvents)} events, up to ${data.sites} websites, and every report.`,
-    "",
-    `The trial ends on ${formatDate(data.endsAt)}. No card is needed and nothing is charged. When it ends your account moves to the Free plan unless you choose a paid one. Your data stays either way.`,
-    "",
-    `See your usage: ${APP_URL}/settings/billing`,
-  ].join("\n"),
-  html: layout(
-    `Your ${data.planName} trial has started`,
-    paragraph(`Hi ${data.name},`) +
-      paragraph(
-        `For the next <strong>${data.days} days</strong> you have the full ${data.planName} plan: ${formatCount(data.includedEvents)} events, up to ${data.sites} websites, and every report.`,
-      ) +
-      paragraph(
-        `The trial ends on <strong>${formatDate(data.endsAt)}</strong>. No card is needed and nothing is charged. When it ends your account moves to the Free plan unless you choose a paid one. Your data stays either way.`,
-      ) +
-      button(`${APP_URL}/settings/billing`, "See your usage"),
-  ),
-});
+  data: {
+    name: string;
+    planName: string;
+    days: number;
+    endsAt: Date;
+    includedEvents: number;
+    sites: number;
+    /** Set when the free plan is retired: there is nothing to fall back to. */
+    noPlan?: { readOnlyDays: number; deleteAfterDays: number };
+  },
+): EmailMessage => {
+  const afterwards = data.noPlan
+    ? `To keep collecting after that, choose a plan before then. Without one, collection stops on that day; your dashboards stay readable for ${data.noPlan.readOnlyDays} days after it, and your sites and their data are deleted ${data.noPlan.deleteAfterDays} days after it. We email you before each step.`
+    : "When it ends your account moves to the Free plan unless you choose a paid one. Your data stays either way.";
+  return {
+    to,
+    subject: `Your ${data.days}-day Webyz ${data.planName} trial has started`,
+    text: [
+      `Hi ${data.name},`,
+      "",
+      `For the next ${data.days} days you have the full ${data.planName} plan: ${formatCount(data.includedEvents)} events, up to ${data.sites} websites, and every report.`,
+      "",
+      `The trial ends on ${formatDate(data.endsAt)}. No card is needed and nothing is charged. ${afterwards}`,
+      "",
+      `See your usage: ${APP_URL}/settings/billing`,
+    ].join("\n"),
+    html: layout(
+      `Your ${data.planName} trial has started`,
+      paragraph(`Hi ${data.name},`) +
+        paragraph(
+          `For the next <strong>${data.days} days</strong> you have the full ${data.planName} plan: ${formatCount(data.includedEvents)} events, up to ${data.sites} websites, and every report.`,
+        ) +
+        paragraph(
+          `The trial ends on <strong>${formatDate(data.endsAt)}</strong>. No card is needed and nothing is charged. ${afterwards}`,
+        ) +
+        button(`${APP_URL}/settings/billing`, "See your usage"),
+    ),
+  };
+};
 
 export const trialReminderEmail = (
   to: string,
-  data: { name: string; planName: string; daysLeft: number; endsAt: Date; freeSites: number; freeEvents: number; sitesOverFreeLimit: number },
+  data: {
+    name: string;
+    planName: string;
+    daysLeft: number;
+    endsAt: Date;
+    freeSites: number;
+    freeEvents: number;
+    sitesOverFreeLimit: number;
+    /** Set when the free plan is retired: there is nothing to fall back to. */
+    noPlan?: { readOnlyDays: number; deleteAfterDays: number };
+  },
 ): EmailMessage => {
+  if (data.noPlan) {
+    return notice(
+      to,
+      `${data.daysLeft} days left on your Webyz ${data.planName} trial`,
+      `${data.daysLeft} days left on your trial`,
+      [
+        `Hi ${data.name},`,
+        `Your ${data.planName} trial ends on ${formatDate(data.endsAt)}, in ${data.daysLeft} days.`,
+        `To keep collecting after that, choose a plan before then. Without one, collection stops on that day; your dashboards stay readable for ${days(data.noPlan.readOnlyDays)} after it, and your sites and their data are deleted ${days(data.noPlan.deleteAfterDays)} after it.`,
+      ],
+      { href: BILLING_URL, label: "Choose a plan" },
+    );
+  }
   const consequence =
     data.sitesOverFreeLimit > 0
       ? `The Free plan includes ${data.freeSites} website${data.freeSites === 1 ? "" : "s"} and ${formatCount(data.freeEvents)} events a month. You have ${data.sitesOverFreeLimit} more site${data.sitesOverFreeLimit === 1 ? "" : "s"} than that; they would stop collecting new data but keep their history.`
@@ -204,8 +241,12 @@ export const trialReminderEmail = (
     html: layout(
       `${data.daysLeft} days left on your trial`,
       paragraph(`Hi ${data.name},`) +
-        paragraph(`Your ${data.planName} trial ends on <strong>${formatDate(data.endsAt)}</strong>, in ${data.daysLeft} days.`) +
-        paragraph(`After that your account moves to the Free plan unless you pick a paid plan. ${consequence}`) +
+        paragraph(
+          `Your ${data.planName} trial ends on <strong>${formatDate(data.endsAt)}</strong>, in ${data.daysLeft} days.`,
+        ) +
+        paragraph(
+          `After that your account moves to the Free plan unless you pick a paid plan. ${consequence}`,
+        ) +
         button(`${APP_URL}/settings/billing`, "Choose a plan"),
     ),
   };
@@ -241,6 +282,139 @@ export const trialExpiredEmail = (
     ),
   };
 };
+
+// ─── No plan (the free plan retired; core/billing/no-plan) ───────────────────
+
+/** Text and HTML from the same paragraphs, so the two can never disagree. */
+const notice = (
+  to: string,
+  subject: string,
+  title: string,
+  lines: string[],
+  cta: { href: string; label: string },
+): EmailMessage => ({
+  to,
+  subject,
+  text: [...lines.flatMap((l) => [l, ""]), `${cta.label}: ${cta.href}`].join(
+    "\n",
+  ),
+  html: layout(
+    escapeHtml(title),
+    lines.map((l) => paragraph(escapeHtml(l))).join("") +
+      button(cta.href, cta.label),
+  ),
+});
+
+const BILLING_URL = `${APP_URL}/settings/billing`;
+const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+const siteList = (sites: string[]) =>
+  sites.length > 8
+    ? `${sites.slice(0, 8).join(", ")} and ${sites.length - 8} more`
+    : sites.join(", ");
+
+export const freePlanRetiredEmail = (
+  to: string,
+  data: {
+    name: string;
+    planName: string;
+    days: number;
+    endsAt: Date;
+    includedEvents: number;
+    sites: number;
+    readOnlyDays: number;
+    deleteAfterDays: number;
+  },
+): EmailMessage =>
+  notice(
+    to,
+    `The Webyz Free plan is ending: you have a ${data.days}-day ${data.planName} trial`,
+    "The Free plan is ending",
+    [
+      `Hi ${data.name},`,
+      "Webyz no longer has a Free plan. Your account was on it, so here is what changes and when.",
+      `From today you are on a ${data.days}-day trial of the ${data.planName} plan, at no charge and with no card needed: up to ${data.sites} websites, ${formatCount(data.includedEvents)} events, and every feature. Nothing about your sites or your data changes today.`,
+      `The trial ends on ${formatDate(data.endsAt)}. To keep collecting after that, choose a plan before then.`,
+      `If you do not, collection stops on that day. Your dashboards stay readable and exportable for ${days(data.readOnlyDays)} after it, and your sites and their data are deleted ${days(data.deleteAfterDays)} after it. We will email you before each of those steps.`,
+    ],
+    { href: BILLING_URL, label: "See the plans" },
+  );
+
+export const planEndedEmail = (
+  to: string,
+  data: {
+    name: string;
+    endedPlanName: string | null;
+    wasTrial: boolean;
+    readOnlyUntil: Date;
+    deleteAt: Date;
+  },
+): EmailMessage => {
+  const what = data.wasTrial
+    ? `Your ${data.endedPlanName ?? "Webyz"} trial has ended`
+    : data.endedPlanName
+      ? `Your ${data.endedPlanName} plan has ended`
+      : "Your Webyz account has no plan";
+  return notice(
+    to,
+    `${what}: tracking is paused`,
+    what,
+    [
+      `Hi ${data.name},`,
+      `${what}, and your account now has no plan. Your sites have stopped collecting new data.`,
+      `Nothing is lost yet. Your dashboards stay readable and exportable until ${formatDate(data.readOnlyUntil)}. If the account still has no plan on ${formatDate(data.deleteAt)}, your sites and their data are deleted.`,
+      "Choose a plan and collection resumes at once, with all of your history in place.",
+    ],
+    { href: BILLING_URL, label: "Choose a plan" },
+  );
+};
+
+export const dashboardLockWarningEmail = (
+  to: string,
+  data: { name: string; daysLeft: number; readOnlyUntil: Date; deleteAt: Date },
+): EmailMessage =>
+  notice(
+    to,
+    `Your Webyz dashboards lock in ${days(data.daysLeft)}`,
+    `Your dashboards lock in ${days(data.daysLeft)}`,
+    [
+      `Hi ${data.name},`,
+      `Your account has no plan, and its read-only period ends on ${formatDate(data.readOnlyUntil)}. After that your dashboards and exports are closed until you choose a plan.`,
+      `Your data is kept until ${formatDate(data.deleteAt)}. If you want a copy, export it before the dashboards lock.`,
+    ],
+    { href: BILLING_URL, label: "Choose a plan" },
+  );
+
+export const dataDeletionWarningEmail = (
+  to: string,
+  data: { name: string; daysLeft: number; deleteAt: Date; sites: string[] },
+): EmailMessage =>
+  notice(
+    to,
+    `Your Webyz sites will be deleted in ${days(data.daysLeft)}`,
+    `Your sites will be deleted in ${days(data.daysLeft)}`,
+    [
+      `Hi ${data.name},`,
+      `Your account has had no plan for some time. On ${formatDate(data.deleteAt)} these sites and all of their analytics will be deleted: ${siteList(data.sites)}.`,
+      "This cannot be undone. Choosing a plan before that date keeps everything and resumes collection. Your account itself is not deleted either way.",
+    ],
+    { href: BILLING_URL, label: "Keep my data" },
+  );
+
+export const dataDeletedEmail = (
+  to: string,
+  data: { name: string; sites: string[] },
+): EmailMessage =>
+  notice(
+    to,
+    "Your Webyz sites have been deleted",
+    "Your sites have been deleted",
+    [
+      `Hi ${data.name},`,
+      `Your account had no plan for longer than we keep data, so these sites and their analytics have been deleted: ${siteList(data.sites)}.`,
+      "Your account is still there. If you come back, choose a plan and add your sites again.",
+    ],
+    { href: BILLING_URL, label: "See the plans" },
+  );
 
 const money = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100);
@@ -357,16 +531,28 @@ export const planChangedEmail = (
   ),
 });
 
+const cancellationAfterwards = (data: { fallbackPlan: string; noPlan?: { readOnlyDays: number; deleteAfterDays: number } | null }) =>
+  data.noPlan
+    ? `After that your account has no plan: tracking stops on every site, your dashboards stay readable for ${data.noPlan.readOnlyDays} days, and your sites and their data are deleted ${data.noPlan.deleteAfterDays} days after the plan ends unless you choose a plan again. We email you before each step.`
+    : `After that your account moves to the ${data.fallbackPlan} plan and all your data stays.`;
+
 export const cancellationScheduledEmail = (
   to: string,
-  data: { name: string; planName: string; accessUntil: Date; fallbackPlan: string },
+  data: {
+    name: string;
+    planName: string;
+    accessUntil: Date;
+    fallbackPlan: string;
+    /** Set when the free plan is retired: the plan ends in no plan at all. */
+    noPlan?: { readOnlyDays: number; deleteAfterDays: number } | null;
+  },
 ): EmailMessage => ({
   to,
   subject: `Your Webyz ${data.planName} plan ends on ${formatDate(data.accessUntil)}`,
   text: [
     `Hi ${data.name},`,
     "",
-    `Your ${data.planName} plan is set to end on ${formatDate(data.accessUntil)}. You keep full access until then, and nothing more is charged. After that your account moves to the ${data.fallbackPlan} plan and all your data stays.`,
+    `Your ${data.planName} plan is set to end on ${formatDate(data.accessUntil)}. You keep full access until then, and nothing more is charged. ${cancellationAfterwards(data)}`,
     "",
     "Changed your mind? Resume from the billing page any time before that date.",
     "",
@@ -376,7 +562,7 @@ export const cancellationScheduledEmail = (
     "Your plan is set to end",
     paragraph(`Hi ${data.name},`) +
       paragraph(
-        `Your <strong>${data.planName}</strong> plan is set to end on <strong>${formatDate(data.accessUntil)}</strong>. You keep full access until then, and nothing more is charged. After that your account moves to the ${data.fallbackPlan} plan and all your data stays.`,
+        `Your <strong>${data.planName}</strong> plan is set to end on <strong>${formatDate(data.accessUntil)}</strong>. You keep full access until then, and nothing more is charged. ${cancellationAfterwards(data)}`,
       ) +
       paragraph("Changed your mind? Resume from the billing page any time before that date.") +
       button(`${APP_URL}/settings/billing`, "Billing"),

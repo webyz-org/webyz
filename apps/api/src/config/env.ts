@@ -192,6 +192,39 @@ export const PADDLE_IP_ALLOWLIST =
  * which is what GET /plans reports and both front ends render.
  */
 export const BILLING_ENABLED = Boolean(PADDLE_API_KEY && PADDLE_CLIENT_TOKEN);
+/**
+ * `FREE_PLAN=off` retires the free plan: an account whose trial or paid plan
+ * has ended has no plan at all, so collection stops, the dashboard is
+ * read-only for a while, then locked, and its sites are finally deleted
+ * (core/billing/no-plan). Off by default, deliberately not derived from
+ * BILLING_ENABLED: it deletes customer data on a schedule, so an operator
+ * turns it on by name, and a self-hosted install without a payment provider
+ * keeps the free plan it has always had.
+ */
+export const FREE_PLAN_RETIRED = (process.env.FREE_PLAN ?? "on").trim().toLowerCase() === "off";
+/**
+ * The instant the free plan was retired on this server, required with
+ * `FREE_PLAN=off` (ISO 8601, e.g. 2026-12-20T09:00:00Z). A free row created
+ * before it belongs to an account that was promised the free plan: it gets
+ * notice and a fresh trial. A free row created after it is an account without
+ * a plan. It is set by the operator at the moment the switch is turned off,
+ * not shipped in code: a date baked into a release would be in the past for
+ * anyone who turns the switch off later, and every account that landed on
+ * Free in between would lose it with no notice. Refused at boot when missing,
+ * unreadable or in the future, because each of those would misfile accounts.
+ */
+export const FREE_PLAN_RETIRED_AT: Date | null = (() => {
+  const raw = (process.env.FREE_PLAN_RETIRED_AT ?? "").trim();
+  if (!FREE_PLAN_RETIRED) return null;
+  const at = raw ? new Date(raw) : null;
+  if (!at || Number.isNaN(at.getTime())) {
+    throw new Error("FREE_PLAN=off needs FREE_PLAN_RETIRED_AT, the ISO 8601 instant the free plan was retired (see docs/configuration.md)");
+  }
+  if (at.getTime() > Date.now()) {
+    throw new Error("FREE_PLAN_RETIRED_AT is in the future; set it to the moment FREE_PLAN is turned off, not a planned date");
+  }
+  return at;
+})();
 
 // ─── Email ────────────────────────────────────────────────────────────────────
 // With no provider configured the console transport is used, which logs the

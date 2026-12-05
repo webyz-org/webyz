@@ -295,6 +295,65 @@ cap while `PAYMENT_FAILED` records the new cap but changes nothing else and
 the API says so; a site created under a restricted account is created
 blocked; the restriction and every site's `is_blocked` never disagree.
 
+## 3a. Retiring the Free plan (`FREE_PLAN=off`)
+
+The switch and what it does are in `docs/configuration.md`; the rules are in
+`src/core/billing/no-plan/`. It deletes customer data on a schedule, so turn it
+on in this order and not before each line is true:
+
+1. The privacy policy, the terms and both pricing pages say there is no Free
+   plan, what happens when a plan ends, and the 30 and 60 day periods. The
+   emails this switch sends point customers at those pages. The marketing
+   site's FAQ, terms, refund page, privacy policy, changelog entry
+   (`plans-and-founder`) and blog posts were rewritten for the retired state
+   on 6 Dec 2026 and are static text, so the release that deploys them is the
+   release that sets `FREE_PLAN=off`: deploying one without the other leaves
+   the site describing a product that is not the one running. The pricing
+   page itself follows `GET /plans` (`meta.billing.freePlan`, `meta.lifetime`)
+   and is right either way.
+2. `FREE_PLAN_RETIRED_AT` is the moment you turn the switch off, in UTC, set
+   in the same edit as `FREE_PLAN=off`. Every Free row created before it is a
+   legacy free account and gets notice and a fresh trial; every Free row
+   created after it is an account without a plan. The server will not start
+   without it or with a future value. Do not change it afterwards: moving it
+   earlier turns legacy accounts into no-plan accounts with no notice.
+3. `RESEND_API_KEY` works. Without a mail provider the retirement step and
+   the `no-plan` job do nothing and say so in the log. The retirement step
+   emails first and converts an account only when the email was accepted, 50
+   accounts an hour.
+4. Count what it will touch before flipping it:
+
+   ```sql
+   SELECT count(*) FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+   WHERE s.status = 'ACTIVE' AND p.is_free;
+   ```
+
+5. Set `FREE_PLAN=off` and `FREE_PLAN_RETIRED_AT` in `infra/hosted/environment`, deploy, and watch the
+   `trials` job log for `legacy free account(s) moved to a trial` until the
+   count above reaches the number of accounts that genuinely have no plan.
+
+Turning it back `on` is safe at any time before a deletion: the next
+restriction reconcile clears `NO_PLAN` and the accounts are on Free again.
+Deleted sites do not come back. Turning it off again later restarts every
+account's clock and its emails from the beginning.
+
+Before a site is deleted the job asks Paddle whether the customer has paid
+since the plan ended, and logs `[no-plan] ANOMALY` and deletes nothing if so
+(a checkout whose webhook never arrived). Treat that line as a page.
+
+Watch these while it is on:
+
+```sql
+-- accounts without a plan, by how long
+SELECT s.user_id, s.restricted_at, now() - s.restricted_at AS age
+FROM subscriptions s WHERE s.status = 'ACTIVE' AND s.restriction = 'NO_PLAN'
+ORDER BY s.restricted_at;
+
+-- what the job has said and done
+SELECT kind, count(*), max(sent_at) FROM billing_notifications
+WHERE kind LIKE 'no_plan%' OR kind = 'free_plan_retired' GROUP BY kind;
+```
+
 ## 4. Periods
 
 The provider's billing period is the **base** period: a month, or the prepaid

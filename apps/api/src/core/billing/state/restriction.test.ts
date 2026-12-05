@@ -33,7 +33,7 @@ test("in good standing, nothing blocks", () => {
   assert.deepEqual(decideRestriction(payg(), NOW), {
     restriction: "NONE",
     blocked: false,
-    reasons: { paymentFailed: false, capReached: false, quotaReached: false },
+    reasons: { paymentFailed: false, capReached: false, quotaReached: false, noPlan: false },
   });
   assert.equal(decideRestriction(hardLimit(), NOW).restriction, "NONE");
 });
@@ -46,7 +46,7 @@ test("1. spend cap reached and then payment fails: cap holds through grace, non-
   const lapsed = decideRestriction(payg({ capReached: true, status: "PAST_DUE", graceEndsAt: day(-1) }), NOW);
   assert.equal(lapsed.restriction, "PAYMENT_FAILED");
   assert.equal(lapsed.blocked, true);
-  assert.deepEqual(lapsed.reasons, { paymentFailed: true, capReached: true, quotaReached: false });
+  assert.deepEqual(lapsed.reasons, { paymentFailed: true, capReached: true, quotaReached: false, noPlan: false });
 });
 
 test("2. payment failed past grace, cap raised so it is no longer reached: still blocked for non-payment", () => {
@@ -64,7 +64,7 @@ test("3. payment recovered while the cap is still reached: ingest stays off for 
 test("4. cap reached while payment grace is still running: the cap blocks, the grace does not", () => {
   const d = decideRestriction(payg({ capReached: true, status: "PAST_DUE", graceEndsAt: day(10) }), NOW);
   assert.equal(d.restriction, "SPEND_CAP");
-  assert.deepEqual(d.reasons, { paymentFailed: false, capReached: true, quotaReached: false });
+  assert.deepEqual(d.reasons, { paymentFailed: false, capReached: true, quotaReached: false, noPlan: false });
 });
 
 test("5. cap reached after grace expired: non-payment outranks the cap", () => {
@@ -147,4 +147,22 @@ test("quota arithmetic: reached at the allowance, a zero allowance blocks on the
   assert.equal(isQuotaReached(10_000, 10_000), true);
   assert.equal(isQuotaReached(0, 0), false);
   assert.equal(isQuotaReached(1, 0), true);
+});
+
+test("no plan: blocked whatever the usage, and above every other reason", () => {
+  const d = decideRestriction(hardLimit({ noPlan: true }), NOW);
+  assert.equal(d.restriction, "NO_PLAN");
+  assert.equal(d.blocked, true);
+  assert.equal(d.reasons.noPlan, true);
+  // An unused allowance does not help: there is no allowance.
+  assert.equal(decideRestriction(hardLimit({ noPlan: true, quotaReached: false }), NOW).blocked, true);
+  // A comp is given on a paid plan; it cannot turn the fallback row into one.
+  assert.equal(decideRestriction(hardLimit({ noPlan: true, comped: true }), NOW).restriction, "NO_PLAN");
+  // Never produced together in practice, but the answer must still be fixed.
+  assert.equal(decideRestriction(payg({ noPlan: true, status: "UNPAID", capReached: true }), NOW).restriction, "NO_PLAN");
+});
+
+test("without the no-plan fact a free row is the free plan it always was", () => {
+  assert.equal(decideRestriction(hardLimit(), NOW).restriction, "NONE");
+  assert.equal(decideRestriction(hardLimit({ noPlan: false, quotaReached: true }), NOW).restriction, "FREE_QUOTA");
 });

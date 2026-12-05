@@ -36,9 +36,10 @@ export default function TrialCard({ summary }: { summary: UsageSummary }) {
           events and up to {summary.sites.limit} website{summary.sites.limit === 1 ? "" : "s"}. No card, nothing charged.
         </p>
         <p className="text-sm text-text-muted">
-          When it ends your account moves to the {trial.fallbackPlanName} plan unless you choose a paid one. Your data is
-          kept either way.
-          {over > 0 && (
+          {trial.noPlanAfter
+            ? `Choose a plan before then to keep collecting. Without one, tracking stops when the trial ends, your dashboards stay readable for ${trial.noPlanAfter.readOnlyDays} days, and your sites and their data are deleted ${trial.noPlanAfter.deleteAfterDays} days after it.`
+            : `When it ends your account moves to the ${trial.fallbackPlanName} plan unless you choose a paid one. Your data is kept either way.`}
+          {!trial.noPlanAfter && over > 0 && (
             <>
               {" "}
               The {trial.fallbackPlanName} plan allows fewer websites than you have; you will be asked which to keep active.

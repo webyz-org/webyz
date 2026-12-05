@@ -33,11 +33,19 @@ export default function CancelDialog({ open, onClose }: { open: boolean; onClose
 
         {p && (
           <div className="space-y-3 text-sm">
-            <p>
-              After that your account moves to the {p.fallbackPlanName} plan: {p.fallback.sites} website
-              {p.fallback.sites === 1 ? "" : "s"}, {formatCount(p.fallback.eventsPerPeriod)} events a month,{" "}
-              {p.fallback.retentionDays} days of history.
-            </p>
+            {p.noPlanAfter ? (
+              <p className="rounded-md border border-warning/50 bg-warning/5 px-3 py-2 text-text-secondary">
+                After that your account has no plan. Tracking stops on every site, your dashboards stay readable for{" "}
+                {p.noPlanAfter.readOnlyDays} days, and your sites and their data are deleted {p.noPlanAfter.deleteAfterDays}{" "}
+                days after the plan ends unless you choose a plan again.
+              </p>
+            ) : (
+              <p>
+                After that your account moves to the {p.fallbackPlanName} plan: {p.fallback.sites} website
+                {p.fallback.sites === 1 ? "" : "s"}, {formatCount(p.fallback.eventsPerPeriod)} events a month,{" "}
+                {p.fallback.retentionDays} days of history.
+              </p>
+            )}
             {p.featuresLost.length > 0 && (
               <p>
                 <span className="text-text-secondary">You lose: </span>

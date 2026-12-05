@@ -54,7 +54,7 @@ export type IngestResult =
   | {
       allowed: false;
       status: 202 | 404 | 429;
-      code: "website_not_found" | "quota_exceeded" | "site_inactive" | "payment_required" | "hostname_mismatch";
+      code: "website_not_found" | "quota_exceeded" | "site_inactive" | "payment_required" | "hostname_mismatch" | "no_plan";
       message: string;
     };
 
@@ -89,7 +89,9 @@ export async function checkIngestAllowed(
     user: {
       subscriptions: {
         status: "ACTIVE" | "CANCELED" | "PAST_DUE" | "TRIALING" | "INCOMPLETE" | "UNPAID";
-        restriction: "NONE" | "FREE_QUOTA" | "SPEND_CAP" | "PAYMENT_FAILED" | "TRIAL_ENDED";
+        restriction: "NONE" | "FREE_QUOTA" | "SPEND_CAP" | "PAYMENT_FAILED" | "TRIAL_ENDED" | "NO_PLAN";
+        restrictedAt: Date | null;
+        createdAt: Date;
         trialEndsAt: Date | null;
         graceEndsAt: Date | null;
         providerSubscriptionId: string | null;
@@ -114,6 +116,8 @@ export async function checkIngestAllowed(
               select: {
                 status: true,
                 restriction: true,
+                restrictedAt: true,
+                createdAt: true,
                 trialEndsAt: true,
                 graceEndsAt: true,
                 providerSubscriptionId: true,
@@ -162,6 +166,14 @@ export async function checkIngestAllowed(
 
   const access = deriveAccess(website.user.subscriptions[0] ?? null);
   if (!access.ingestAllowed) {
+    if (access.state === "NO_PLAN") {
+      return {
+        allowed: false,
+        status: 429,
+        code: "no_plan",
+        message: "This account has no plan. Choose a plan to resume tracking.",
+      };
+    }
     const payment = access.reason === "PAYMENT_FAILED";
     return {
       allowed: false,

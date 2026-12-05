@@ -2,7 +2,9 @@ import fp from "fastify-plugin";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 
 import { notFound } from "../errors/http-errors.js";
-import { siteAccessDenied, sharePasswordRequired } from "../errors/domain-errors.js";
+import { planRequired, siteAccessDenied, sharePasswordRequired } from "../errors/domain-errors.js";
+import { getEntitlements, isDashboardLocked } from "../core/billing/entitlements/entitlement.service.js";
+import { freePlanRetired } from "../core/billing/no-plan/no-plan.js";
 import { verifyShareToken } from "../core/website/share-token.js";
 import type { WebsiteRole } from "../generated/prisma/client.js";
 
@@ -126,6 +128,21 @@ const siteAccessPlugin: FastifyPluginAsync = async (fastify) => {
         // Deliberately the same shape whether the site exists or not, so a
         // stranger cannot enumerate valid site ids.
         throw siteAccessDenied();
+      }
+
+      // An owner without a plan keeps a readable dashboard for a while, then
+      // it locks for everyone who could see it: members and public links too.
+      // Checked after access, so a stranger learns nothing from the answer.
+      // Only with the free plan retired: otherwise nothing can be locked, and
+      // a read must not depend on one more lookup. If the lookup fails the
+      // read goes ahead, like every other cache-backed check here.
+      const owner = freePlanRetired() ? await getEntitlements(request.ctx, site.userId).catch(() => null) : null;
+      if (owner && isDashboardLocked(owner)) {
+        throw planRequired(
+          role === "owner"
+            ? "This account has no plan, and its read-only period is over. Choose a plan to open your dashboards again."
+            : "This dashboard is not available right now.",
+        );
       }
 
       request.website = site;

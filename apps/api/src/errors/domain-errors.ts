@@ -44,6 +44,15 @@ export const featureNotAvailable = (input: { feature: string; label: string; pla
     details: { feature: input.feature, plan: input.plan },
   });
 
+/**
+ * The account has no plan (the free plan is retired and its trial or paid plan
+ * ended). 402 so the dashboard can send the owner to the billing page instead
+ * of showing an error. Used once the read-only period is over, and for
+ * anything that would add to a no-plan account at any time.
+ */
+export const planRequired = (message = "This account has no plan. Choose a plan to continue.") =>
+  createAppError(message, { code: "PLAN_REQUIRED", statusCode: 402 });
+
 // ─── Email verification ───────────────────────────────────────────────────────
 
 export const emailNotVerified = () =>

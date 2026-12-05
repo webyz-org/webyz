@@ -76,11 +76,16 @@ export type UsageSummary = {
     isProviderBacked: boolean;
   } | null;
   access: {
-    state: "FREE" | "TRIAL" | "PAID" | "GRACE" | "RESTRICTED" | "ENDED";
+    /** NO_PLAN: the free plan is retired and the trial or paid plan has ended. */
+    state: "FREE" | "TRIAL" | "PAID" | "GRACE" | "RESTRICTED" | "ENDED" | "NO_PLAN";
     ingestAllowed: boolean;
+    /** False once a no-plan account's read-only period is over. */
     dashboardAllowed: boolean;
     reason: string | null;
     until: string | null;
+    /** NO_PLAN only: when the dashboards lock and when the sites are deleted. */
+    readOnlyUntil?: string | null;
+    deleteAt?: string | null;
   };
   pendingChange: { planId: string; planName: string; billingCycle: "MONTHLY" | "YEARLY"; effectiveAt: string } | null;
   trial: {
@@ -89,6 +94,8 @@ export type UsageSummary = {
     endsAt: string;
     daysRemaining: number;
     fallbackPlanName: string;
+    /** Set when there is no free plan to fall back to. */
+    noPlanAfter?: { readOnlyDays: number; deleteAfterDays: number } | null;
   } | null;
   spendCap: {
     applies: boolean;
@@ -175,5 +182,6 @@ export type CancelPreview = {
   fallback: { sites: number; eventsPerPeriod: number; retentionDays: number };
   sitesThatWouldGoInactive: { id: string; domain: string }[];
   featuresLost: { key: string; label: string }[];
+  noPlanAfter?: { readOnlyDays: number; deleteAfterDays: number } | null;
   notes: string[];
 };

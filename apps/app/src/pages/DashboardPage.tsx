@@ -188,6 +188,14 @@ export default function DashboardPage() {
               </Link>
               .
             </>
+          ) : pauseReason === "NO_PLAN" ? (
+            <>
+              Tracking is paused: this account has no plan. Your history is kept for now.{" "}
+              <Link to="/settings/billing" className="font-medium underline">
+                Choose a plan to resume
+              </Link>
+              .
+            </>
           ) : pauseReason === "TRIAL_ENDED" ? (
             <>
               Tracking is paused: the trial ended and this site is over the free plan&apos;s allowance.{" "}

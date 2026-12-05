@@ -218,6 +218,11 @@ function PlanCard({
   const statusLine = (() => {
     if (state === "TRIAL") return `Trial, ends ${longDate(s.trial?.endsAt ?? null)}`;
     if (state === "FREE") return "Free forever, no card on file";
+    if (state === "NO_PLAN") {
+      return s.access.dashboardAllowed
+        ? `Tracking is paused. Your dashboards stay readable until ${longDate(s.access.readOnlyUntil ?? null)}; without a plan, your sites and their data are deleted on ${longDate(s.access.deleteAt ?? null)}. Choose a plan below to resume.`
+        : `Tracking is paused and your dashboards are locked. Without a plan, your sites and their data are deleted on ${longDate(s.access.deleteAt ?? null)}. Choose a plan below to open them again.`;
+    }
     if (cancelling) return `Ends ${longDate(sub!.cancelAt)}. Access continues until then.`;
     if (state === "GRACE") return `Payment failed. Please update your card before ${longDate(sub?.graceEndsAt ?? null)}.`;
     if (state === "RESTRICTED") return restrictionLine(s.access.reason, s.trial);
@@ -225,12 +230,12 @@ function PlanCard({
   })();
 
   return (
-    <Card className={state === "RESTRICTED" ? "border-danger" : state === "GRACE" ? "border-warning" : undefined}>
+    <Card className={state === "RESTRICTED" || state === "NO_PLAN" ? "border-danger" : state === "GRACE" ? "border-warning" : undefined}>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-medium">
-              {s.plan.name} plan
+              {state === "NO_PLAN" ? "No plan" : `${s.plan.name} plan`}
               {providerBacked && !s.plan.isFree && (
                 <span className="ml-2 text-sm font-normal text-text-secondary">
                   {formatMoney(s.base.priceCents)} {s.base.cycle === "YEARLY" ? "a year" : "a month"}
@@ -238,7 +243,7 @@ function PlanCard({
                 </span>
               )}
             </h2>
-            <p className={"text-sm " + (state === "RESTRICTED" ? "text-danger" : state === "GRACE" ? "text-warning" : "text-text-muted")}>
+            <p className={"text-sm " + (state === "RESTRICTED" || state === "NO_PLAN" ? "text-danger" : state === "GRACE" ? "text-warning" : "text-text-muted")}>
               {statusLine}
             </p>
           </div>
@@ -275,6 +280,7 @@ const restrictionLine = (reason: string | null, trial: UsageSummary["trial"] = n
       // A trial is a single period spanning the whole trial, so there is no
       // reset to wait for: it stays paused until the trial ends, and the free
       // plan that follows opens a fresh period with a much smaller allowance.
+      if (trial?.noPlanAfter) return "Trial allowance used up. Choose a plan to resume tracking.";
       if (trial) {
         return `Trial allowance used up. Choose a plan to resume tracking now, or wait for the trial to end and ${trial.fallbackPlanName}'s smaller allowance to start.`;
       }
@@ -342,7 +348,9 @@ function UsageCard({ summary: s }: { summary: UsageSummary }) {
             ? `Beyond ${formatCount(u.includedEvents)} included events you pay ${formatMoney(s.plan.overagePricePer1k ?? 0)} per 1,000, never more than your spending cap.`
             : s.access.state === "TRIAL"
               ? "Trials never bill. At the allowance, tracking pauses until you choose a plan."
-              : "The free plan never bills. At the allowance, tracking pauses until the period resets or you upgrade."}
+              : s.access.state === "NO_PLAN"
+                ? "This account has no plan, so nothing is being collected or billed."
+                : "The free plan never bills. At the allowance, tracking pauses until the period resets or you upgrade."}
           {u.lastComputedAt && ` Updated ${new Date(u.lastComputedAt).toLocaleTimeString()}.`}
         </p>
       </CardContent>

@@ -1,3 +1,5 @@
+import { currentNoPlanPolicy, isNoPlanRow, noPlanTimeline, type NoPlanPolicy } from "../no-plan/no-plan.js";
+
 /**
  * The one place a subscription's raw fields become "what can this account do".
  *
@@ -18,14 +20,21 @@ export type AccessState =
   /** Ingest is off for the reason in `restriction`. Dashboards stay readable. */
   | "RESTRICTED"
   /** Subscription is over. A free one should replace it. */
-  | "ENDED";
+  | "ENDED"
+  /**
+   * The free plan is retired and the account has no plan. Ingest is off;
+   * dashboards are readable until `readOnlyUntil`, then locked; the sites are
+   * deleted at `deleteAt`.
+   */
+  | "NO_PLAN";
 
 export type RestrictionReason =
   | "NONE"
   | "FREE_QUOTA"
   | "SPEND_CAP"
   | "PAYMENT_FAILED"
-  | "TRIAL_ENDED";
+  | "TRIAL_ENDED"
+  | "NO_PLAN";
 
 export type SubscriptionSnapshot = {
   status:
@@ -40,29 +49,60 @@ export type SubscriptionSnapshot = {
   graceEndsAt: Date | null;
   providerSubscriptionId: string | null;
   plan: { isFree: boolean };
+  /** Needed for the no-plan clock; a caller that omits them never sees NO_PLAN timing. */
+  restrictedAt?: Date | null;
+  createdAt?: Date;
 };
 
 export type Access = {
   state: AccessState;
   /** True when the tracker may write events for this account's sites. */
   ingestAllowed: boolean;
-  /** True when the account's dashboards may be viewed. Always true today. */
+  /** True when the account's dashboards may be viewed. False only once a no-plan account's read-only period is over. */
   dashboardAllowed: boolean;
   /** Set for RESTRICTED and GRACE so the UI can explain itself. */
   reason: RestrictionReason | "PAYMENT_GRACE" | null;
   /** When the current GRACE or TRIAL window ends, if it has one. */
   until: Date | null;
+  /** NO_PLAN only: when the dashboard locks and when the sites are deleted. */
+  readOnlyUntil: Date | null;
+  deleteAt: Date | null;
 };
 
 export const deriveAccess = (
   sub: SubscriptionSnapshot | null,
   now: Date = new Date(),
+  policy: NoPlanPolicy = currentNoPlanPolicy(),
 ): Access => {
   // No live subscription at all. The backfill job will create a free one; until
   // then behave as free so nothing is blocked for lack of a row.
   if (!sub) return access("FREE", true, null, null);
 
-  if (sub.restriction !== "NONE") {
+  // No plan: the row is a fallback row under a retired free plan, whether or
+  // not the writer has stamped it yet (it runs within the hour). The clock
+  // starts when the restriction was written and not a moment earlier: an
+  // unstamped row may be months old, and its age is not time without a plan.
+  // A NO_PLAN left on a row after the plan was switched back on means nothing
+  // until the writer clears it.
+  const isNoPlan =
+    sub.createdAt === undefined
+      ? policy.retired && sub.restriction === "NO_PLAN"
+      : isNoPlanRow({ ...sub, createdAt: sub.createdAt }, policy);
+  if (isNoPlan) {
+    const since = sub.restriction === "NO_PLAN" && sub.restrictedAt ? sub.restrictedAt : now;
+    const { readOnlyUntil, deleteAt } = noPlanTimeline(since);
+    return {
+      state: "NO_PLAN",
+      ingestAllowed: false,
+      dashboardAllowed: now.getTime() < readOnlyUntil.getTime(),
+      reason: "NO_PLAN",
+      until: null,
+      readOnlyUntil,
+      deleteAt,
+    };
+  }
+
+  if (sub.restriction !== "NONE" && sub.restriction !== "NO_PLAN") {
     return access("RESTRICTED", false, sub.restriction, null);
   }
 
@@ -110,7 +150,7 @@ const access = (
   ingestAllowed: boolean,
   reason: Access["reason"],
   until: Date | null,
-): Access => ({ state, ingestAllowed, dashboardAllowed: true, reason, until });
+): Access => ({ state, ingestAllowed, dashboardAllowed: true, reason, until, readOnlyUntil: null, deleteAt: null });
 
 /** True when a status still grants the plan's entitlements. */
 export const isLiveStatus = (status: SubscriptionSnapshot["status"]) =>

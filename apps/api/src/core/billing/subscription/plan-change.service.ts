@@ -1,4 +1,5 @@
 import type { AppContext } from "../../../lib/context.js";
+import { noPlanAfterwards } from "../no-plan/no-plan.js";
 import { badRequest, notFound } from "../../../errors/http-errors.js";
 import { parseEntitlements, type Entitlements, type FeatureKey, type LimitKey } from "../catalog/entitlements.schema.js";
 import { LIVE_STATUSES } from "../entitlements/entitlement.service.js";
@@ -280,6 +281,8 @@ export type CancelPreview = {
   fallback: { sites: number; eventsPerPeriod: number; retentionDays: number };
   sitesThatWouldGoInactive: { id: string; domain: string }[];
   featuresLost: { key: FeatureKey; label: string }[];
+  /** Set when the free plan is retired: cancelling ends in no plan, and `fallback` does not apply. */
+  noPlanAfter: { readOnlyDays: number; deleteAfterDays: number } | null;
   notes: string[];
 };
 
@@ -292,20 +295,30 @@ export const previewCancellation = async (ctx: Pick<AppContext, "prisma">, userI
   const sites = await prisma.website.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { id: true, domain: true, isActive: true, createdAt: true } });
   const pick = pickActiveSites(sites, freeE.sites);
   const accessUntil = sub.providerSubscriptionId ? (sub.basePeriodEnd ?? sub.currentPeriodEnd) : null;
-  const notes = [
-    accessUntil
-      ? `You keep the ${sub.plan.name} plan until ${accessUntil.toISOString().slice(0, 10)}, then move to the ${free.name} plan. No refund is issued for the remaining time; you can resume before then.`
-      : `You are on the ${free.name} plan; there is no paid subscription to cancel.`,
-    "All of your analytics data is kept.",
-  ];
+  const noPlanAfter = noPlanAfterwards();
+  const notes = noPlanAfter
+    ? [
+        accessUntil
+          ? `You keep the ${sub.plan.name} plan until ${accessUntil.toISOString().slice(0, 10)}. After that the account has no plan: tracking stops on every site. No refund is issued for the remaining time; you can resume before then.`
+          : "There is no paid subscription to cancel.",
+        `Your dashboards stay readable for ${noPlanAfter.readOnlyDays} days after that, and your sites and their data are deleted ${noPlanAfter.deleteAfterDays} days after it unless you choose a plan again.`,
+      ]
+    : [
+        accessUntil
+          ? `You keep the ${sub.plan.name} plan until ${accessUntil.toISOString().slice(0, 10)}, then move to the ${free.name} plan. No refund is issued for the remaining time; you can resume before then.`
+          : `You are on the ${free.name} plan; there is no paid subscription to cancel.`,
+        "All of your analytics data is kept.",
+      ];
   return {
     accessUntil: accessUntil?.toISOString() ?? null,
     cycle: sub.billingCycle,
     planName: sub.plan.name,
     fallbackPlanName: free.name,
     fallback: { sites: freeE.sites, eventsPerPeriod: freeE.events_per_period, retentionDays: freeE.retention_days },
-    sitesThatWouldGoInactive: pick.toRestrict.map((s) => ({ id: s.id, domain: s.domain })),
-    featuresLost: diffEntitlements(fromE, freeE).featuresLost,
+    // With no plan every site pauses and none is singled out as inactive.
+    sitesThatWouldGoInactive: noPlanAfter ? [] : pick.toRestrict.map((s) => ({ id: s.id, domain: s.domain })),
+    featuresLost: noPlanAfter ? [] : diffEntitlements(fromE, freeE).featuresLost,
+    noPlanAfter,
     notes,
   };
 };

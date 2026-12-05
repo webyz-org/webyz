@@ -3,6 +3,7 @@ import { computeUsage, monthlyEquivalentBase, projectPeriodTotal, type UsageComp
 import { resolveSpendCap } from "../spend-cap/spend-cap.service.js";
 import { LIVE_STATUSES } from "../entitlements/entitlement.service.js";
 import { deriveAccess, type Access } from "../state/access-state.js";
+import { noPlanAfterwards } from "../no-plan/no-plan.js";
 import { parseEntitlements, type Entitlements } from "../catalog/entitlements.schema.js";
 
 export type UsageSummary = {
@@ -128,6 +129,8 @@ export const getUsageSummary = async (
         endsAt: sub!.trialEndsAt!.toISOString(),
         daysRemaining: Math.max(0, Math.ceil((sub!.trialEndsAt!.getTime() - now.getTime()) / 86_400_000)),
         fallbackPlanName: freePlan.name,
+        // Set when the free plan is retired: the trial ends in no plan at all.
+        noPlanAfter: noPlanAfterwards(),
       }
     : null;
 
@@ -231,6 +234,8 @@ export const getUsageSummary = async (
         ? {
             status: sub.status,
             restriction: sub.restriction,
+            restrictedAt: sub.restrictedAt,
+            createdAt: sub.createdAt,
             trialEndsAt: sub.trialEndsAt,
             graceEndsAt: sub.graceEndsAt,
             providerSubscriptionId: sub.providerSubscriptionId,

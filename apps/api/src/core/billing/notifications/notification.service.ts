@@ -28,7 +28,13 @@ export type NotificationKind =
   | "payment_failed"
   | "payment_recovered"
   | "subscription_canceled"
-  | "subscription_changed";
+  | "subscription_changed"
+  | "free_plan_retired"
+  | "no_plan_started"
+  | "no_plan_lock_warning"
+  | "no_plan_delete_warning_7d"
+  | "no_plan_delete_warning_1d"
+  | "no_plan_deleted";
 
 export const notifyOnce = async (
   { prisma }: Pick<AppContext, "prisma">,

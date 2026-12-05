@@ -664,6 +664,34 @@ sitemap and canonical URLs. First deployed
   inactive (oldest stay active) rather than deleting anything. Job-wide trial and
   enforcement functions take an optional scope; database tests MUST pass it, or
   they act on every account in the dev database.
+- The Free plan can be retired (`FREE_PLAN=off`, default `on`; `core/billing/no-plan/`,
+  runbook 3a). Not yet switched on anywhere. The fallback `plans` row (`isFree`)
+  stays the place every ended plan lands (trial expiry, cancellation, the
+  hourly backfill); the switch changes what the row means. Retired, a free row
+  newer than `FREE_PLAN_RETIRED_AT` (required with the switch, the instant it was turned off; boot fails without it) is a no-plan row
+  (`isNoPlanRow`): the restriction writer gives it `NO_PLAN` (above every other
+  restriction), `deriveAccess` returns state `NO_PLAN` with `readOnlyUntil`
+  (30 days) and `deleteAt` (60 days), `authorizeSite` answers 402
+  `PLAN_REQUIRED` once read-only is over, `createWebsite` refuses, uptime
+  monitors are parked. The clock is `subscriptions.restrictedAt`, stamped once
+  by the restriction writer. The hourly `no-plan` job (`runNoPlanLifecycle`)
+  sends the notice and warnings and deletes the account's sites at `deleteAt`,
+  never the account, never without a deletion warning delivered at least 6 days
+  earlier in the same stretch (notifications are keyed `<subId>:<restrictedAt>`
+  because the clock can restart), never on a server without a mail provider
+  (the console transport reports every message as sent), never when Paddle
+  shows a payment since the plan ended (`paidSince`), and each site goes in a
+  transaction under the user row lock with the account read again. That lock
+  (`SELECT ... FROM users ... FOR UPDATE`) is shared by `assignFreePlan`,
+  `syncSubscription` and the restriction writer; keep any new writer of
+  subscription rows on it. During read-only, retention and exports follow the
+  plan that ended. A free row older than
+  `freeRetiredAt` is a legacy free account and is never no-plan:
+  `retireLegacyFreeAccounts` (in the `trials` job) emails it and moves it to a
+  fresh trial. No site is made inactive under no-plan, so a purchase resumes
+  them all. With the switch on, which is every self-hosted install, nothing
+  differs from before. Tests pin the policy with `setNoPlanPolicyForTests`;
+  job-wide functions take a `scope` and database tests MUST pass it.
 - Plan changes (`core/billing/subscription/plan-change.service.ts`): a higher
   plan, or monthly to annual, is an upgrade and applies now with provider
   proration (`prorated_immediately`, `on_payment_failure: prevent_change`, so

@@ -16,6 +16,11 @@
  * Precedence, highest first. Deterministic: the same facts always give the
  * same restriction.
  *
+ *  0. NO_PLAN         the free plan is retired and the account's live row is
+ *                     the fallback row (core/billing/no-plan): there is no
+ *                     allowance at all. Lifted only by a trial or a paid plan,
+ *                     which replace the row. It cannot coincide with the
+ *                     others: a fallback row is never in arrears or billable.
  *  1. PAYMENT_FAILED  status UNPAID, or PAST_DUE with the grace deadline passed.
  *                     The customer cannot lift this by their own action (a
  *                     higher cap, a new period); only payment does.
@@ -36,7 +41,7 @@
  * a half-written row and errs towards not blocking a paying customer.
  */
 
-export type RestrictionKind = "NONE" | "FREE_QUOTA" | "SPEND_CAP" | "PAYMENT_FAILED";
+export type RestrictionKind = "NONE" | "FREE_QUOTA" | "SPEND_CAP" | "PAYMENT_FAILED" | "NO_PLAN";
 
 export type RestrictionFacts = {
   status: "ACTIVE" | "CANCELED" | "PAST_DUE" | "TRIALING" | "INCOMPLETE" | "UNPAID";
@@ -49,6 +54,8 @@ export type RestrictionFacts = {
   quotaReached: boolean;
   /** Operator comp: the plan was given, so its allowance is not enforced. */
   comped?: boolean;
+  /** The live row is the fallback row and the free plan is retired. */
+  noPlan?: boolean;
 };
 
 export type RestrictionDecision = {
@@ -56,7 +63,7 @@ export type RestrictionDecision = {
   /** True when the tracker must reject events for every site of the account. */
   blocked: boolean;
   /** Every condition that is currently true, so callers can notify on each. */
-  reasons: { paymentFailed: boolean; capReached: boolean; quotaReached: boolean };
+  reasons: { paymentFailed: boolean; capReached: boolean; quotaReached: boolean; noPlan: boolean };
 };
 
 export const decideRestriction = (facts: RestrictionFacts, now: Date = new Date()): RestrictionDecision => {
@@ -66,7 +73,11 @@ export const decideRestriction = (facts: RestrictionFacts, now: Date = new Date(
   const capReached = facts.isPayg && facts.capReached;
   const quotaReached = !facts.isPayg && !facts.comped && facts.quotaReached;
 
-  const restriction: RestrictionKind = paymentFailed
+  const noPlan = facts.noPlan === true;
+
+  const restriction: RestrictionKind = noPlan
+    ? "NO_PLAN"
+    : paymentFailed
     ? "PAYMENT_FAILED"
     : capReached
       ? "SPEND_CAP"
@@ -77,7 +88,7 @@ export const decideRestriction = (facts: RestrictionFacts, now: Date = new Date(
   return {
     restriction,
     blocked: restriction !== "NONE",
-    reasons: { paymentFailed, capReached, quotaReached },
+    reasons: { paymentFailed, capReached, quotaReached, noPlan },
   };
 };
 

@@ -18,11 +18,6 @@ type RolloverDeps = Pick<AppContext, "prisma" | "redis">;
  * Safe to call repeatedly: it does nothing if the user already has one.
  */
 export const assignFreePlan = async ({ prisma }: Deps, userId: string) => {
-  const existing = await prisma.subscription.findFirst({
-    where: { userId, status: { in: ["ACTIVE", "TRIALING", "PAST_DUE", "UNPAID"] } },
-  });
-  if (existing) return existing;
-
   const freePlan = await prisma.plan.findFirst({ where: { isFree: true } });
   if (!freePlan) {
     // Not fatal: signup should still succeed on a database without seeds.
@@ -30,17 +25,29 @@ export const assignFreePlan = async ({ prisma }: Deps, userId: string) => {
     return null;
   }
 
-  const periodStart = new Date();
+  // Check and create under the account's row lock, the one the subscription
+  // sync and the restriction writer take. Without it a checkout landing
+  // between the check and the create left a paying account with a newer
+  // fallback row, and every "newest live row" reader then saw the fallback.
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+    const existing = await tx.subscription.findFirst({
+      where: { userId, status: { in: ["ACTIVE", "TRIALING", "PAST_DUE", "UNPAID"] } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (existing) return existing;
 
-  return prisma.subscription.create({
-    data: {
-      userId,
-      planId: freePlan.id,
-      status: "ACTIVE",
-      billingCycle: "MONTHLY",
-      currentPeriodStart: periodStart,
-      currentPeriodEnd: addMonths(periodStart),
-    },
+    const periodStart = new Date();
+    return tx.subscription.create({
+      data: {
+        userId,
+        planId: freePlan.id,
+        status: "ACTIVE",
+        billingCycle: "MONTHLY",
+        currentPeriodStart: periodStart,
+        currentPeriodEnd: addMonths(periodStart),
+      },
+    });
   });
 };
 

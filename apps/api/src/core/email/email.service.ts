@@ -4,6 +4,12 @@ import type { EmailMessage } from "./types.js";
 const transport = selectTransport();
 
 export const emailTransportName = () => transport.name;
+/**
+ * Whether a message handed to `sendEmail` can reach anyone. The console
+ * transport "succeeds" by logging, which is right for a password reset in
+ * development and wrong for anything that must not happen unannounced.
+ */
+export const emailDeliveryConfigured = () => transport.name !== "console";
 
 /**
  * Send an email, never throwing.
