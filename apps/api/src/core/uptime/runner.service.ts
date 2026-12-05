@@ -35,7 +35,13 @@ const CLAIM_SECONDS = 120;
 /** Where an over-limit monitor is parked so it does not fill every tick's batch. */
 const OVER_LIMIT_PARK_SECONDS = 3_600;
 const CANARY_TIMEOUT_MS = 5_000;
-const SCHEDULE_SLACK_MS = 5_000;
+/**
+ * Half a tick. Ticks are a minute apart but their phase moves when the API
+ * restarts, so a monitor can be up to a tick short of due; with half a tick of
+ * slack a check lands within 30 seconds of its interval either way, where a
+ * few seconds of slack let a restart push one check a whole minute late.
+ */
+const SCHEDULE_SLACK_MS = 30_000;
 
 export type Probe = (url: string, options: { method: ProbeMethod; timeoutMs: number }) => Promise<ProbeResult>;
 
@@ -249,7 +255,7 @@ export const runUptimeChecks = async (
           lastStatusCode: outcome.statusCode || null,
           lastResponseMs: outcome.responseMs,
           lastError: outcome.error || null,
-          // From the tick's own start, less a little slack: counted from the
+          // From the tick's own start, less the slack: counted from the
           // moment the check ran, a one-minute monitor would be a few
           // milliseconds short of due at the next tick and wait a second minute.
           nextCheckAt: new Date(now.getTime() + nextCheckDelaySeconds(next, interval) * 1000 - SCHEDULE_SLACK_MS),
