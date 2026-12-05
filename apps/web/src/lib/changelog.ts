@@ -47,6 +47,35 @@ export const sortItems = (items: readonly ChangeItem[]): ChangeItem[] =>
 
 export const RELEASES: Release[] = [
   {
+    slug: "plans-and-founder",
+    date: "2026-12-06",
+    title: "Every feature on every plan, a one-payment plan, and no more free plan",
+    summary:
+      "Plans now differ only in size, there is a plan you pay for once, and the hosted free plan is retired. Nobody loses data without notice.",
+    items: [
+      {
+        kind: "improved",
+        text: "Every paid plan has every feature. Starter gains user journeys and API access; you now choose a plan by traffic, websites and people, not by which reports you can open. Prices are unchanged.",
+      },
+      {
+        kind: "improved",
+        text: "Higher limits at the same price. Starter: 10 websites, 3 team seats, 2 years of history, 10 uptime monitors. Growth: 30 websites, 10 seats, 3 years, 30 monitors. Business: unlimited websites and seats, 5 years, 100 monitors. They apply to existing subscriptions at once.",
+      },
+      {
+        kind: "new",
+        text: "The Founder plan: one payment instead of a subscription, for as long as the hosted service runs. 500,000 events a month, 10 websites, 5 seats, 2 years of history, 20 monitors and every feature. It is limited to 100 seats, sold in four steps from $59 to $129, with a full refund within 30 days. The pricing page shows the real seat count.",
+      },
+      {
+        kind: "improved",
+        text: "The free plan on the hosted service is retired. New accounts still start with a 30 day trial of everything, with no card. When a trial or a plan ends without a new one, collection stops, dashboards stay readable and exportable for 30 days, and data is deleted after 60 days, with an email before each step.",
+      },
+      {
+        kind: "improved",
+        text: "If you are on the free plan today, nothing is taken away overnight: you get an email and a fresh 30 day trial of every feature, starting then. Self-hosted installs keep the free plan and are not affected.",
+      },
+    ],
+  },
+  {
     slug: "uptime-monitoring",
     date: "2026-12-05",
     title: "Uptime monitoring",

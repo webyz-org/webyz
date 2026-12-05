@@ -569,7 +569,12 @@ carries `Blog` JSON-LD, the sitemap lists every post with its own date, and
 `/blog/rss.xml` is the feed.
 
 The pricing page fetches the public `/api/v1/plans` list server side with a
-5 minute revalidate, so marketing pricing and in-app billing cannot drift. If
+5 minute revalidate, so marketing pricing and in-app billing cannot drift. It
+also reads `meta.billing.freePlan` / `noPlan` (wording for what follows the
+trial) and `meta.lifetime` (`components/marketing/LifetimeOffer.tsx`, the
+Founder offer with the server's seat count). The FAQ (`lib/faq.ts`), terms,
+refunds and privacy pages are static and, since 6 Dec 2026, describe the
+product with the Free plan retired: they ship with `FREE_PLAN=off`, not before. If
 the API is unreachable it renders an honest unavailable message rather than
 hardcoded prices.
 

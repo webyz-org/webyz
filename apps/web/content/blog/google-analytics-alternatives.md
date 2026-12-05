@@ -93,7 +93,7 @@ Webyz is **open source under AGPL-3.0**. Self-hosting is one script and one comp
 
 **Choose Webyz if:** you want a modern dashboard that stays readable, numbers that account for reading time and bots, and a real self-hosting option under AGPL-3.0.
 
-**Pricing:** see [the Webyz pricing page](/pricing), which reads live from the product so it cannot drift from what you would actually pay. New accounts get a 30 day trial of the Growth plan and then move to the free plan; nothing is deleted when a trial ends. Self-hosting is free.
+**Pricing:** see [the Webyz pricing page](/pricing), which reads live from the product so it cannot drift from what you would actually pay. New accounts get a 30 day trial of every feature with no card. There is no hosted free plan: after the trial you choose a plan (from $9 a month, or a one-payment plan while its seats last) or collection stops, with your data kept for 60 days. Self-hosting is free.
 
 ## 2. Plausible Analytics
 
@@ -262,7 +262,7 @@ Prices read from each vendor's own pricing page on 18 September 2026. They chang
 
 | Tool | Best for | Self-hosting | Entry price | Included at entry |
 | --- | --- | --- | --- | --- |
-| Webyz | A clear dashboard you can also run yourself | Yes, free, AGPL-3.0 | See [pricing](/pricing) | 30 day Growth trial, then the free plan |
+| Webyz | A clear dashboard you can also run yourself | Yes, free, AGPL-3.0 | See [pricing](/pricing) | 30 day trial, no card; no hosted free plan |
 | Plausible | The established, polished option | Community Edition, free, AGPL-3.0, fewer features | $9 per month | 10,000 pageviews, 30 day trial |
 | Umami | Developers who want to own it | Yes, free, MIT | Free self-hosted | Cloud has a free Hobby tier |
 | Matomo | Depth: ecommerce, heatmaps, recordings | Yes, free forever, unlimited hits | Cloud from €29 per month | 50,000 hits |

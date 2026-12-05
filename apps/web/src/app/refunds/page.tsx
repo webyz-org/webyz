@@ -43,9 +43,10 @@ export default function RefundsPage() {
                 your plan until then, and you can resume before then with one click.
               </li>
               <li>
-                When the paid period ends you move to the free plan. Your websites and their history are kept; if you
-                have more websites than the free plan allows, the extra ones stop collecting new data but nothing is
-                deleted.
+                When the paid period ends the account has no plan. Your websites stop collecting new data. Your
+                dashboards and exports stay available for 30 days, and your websites and their data are deleted 60
+                days after the plan ended unless you choose a plan again before then. We email you before each of
+                those steps.
               </li>
               <li>Deleting your account deletes everything, immediately and permanently, and ends any subscription.</li>
             </ul>
@@ -58,8 +59,13 @@ export default function RefundsPage() {
             <ul className={li}>
               <li>
                 Plans are billed in advance and are not refunded for the unused part of a period, whether you cancel,
-                downgrade or stop using the service. The free plan and the free trial exist so that you can evaluate
-                Webyz without paying first.
+                downgrade or stop using the service. The free trial exists so that you can evaluate Webyz without
+                paying first.
+              </li>
+              <li>
+                The Founder plan (a single payment, no renewal) is refunded in full if you ask within 30 days of the
+                payment, for any reason. The plan ends when the refund is approved and its seat returns to the offer.
+                After 30 days it is not refundable, except as the next points provide.
               </li>
               <li>
                 Downgrading to a cheaper plan takes effect at the end of the current period, so you are never charged

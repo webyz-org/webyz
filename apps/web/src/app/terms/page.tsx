@@ -101,8 +101,9 @@ export default function TermsPage() {
             <>
               <ul className={li}>
                 <li>
-                  Plans include a number of events per month across all your websites. The free plan pauses
-                  collection when its allowance is reached and never bills you.
+                  Plans include a number of events per month across all your websites. A new account starts with a
+                  free trial of every feature, with no payment details. The trial pauses collection when its
+                  allowance is reached and never bills you.
                 </li>
                 <li>
                   Paid plans continue collecting past the allowance and bill the excess per thousand events at the
@@ -130,8 +131,28 @@ export default function TermsPage() {
                   non-payment.
                 </li>
                 <li>
-                  A free trial ends automatically. When it ends, or when you move to a plan that allows fewer websites,
-                  the extra websites stop collecting but keep their history; you choose which stay active.
+                  When you move to a plan that allows fewer websites, the extra websites stop collecting but keep
+                  their history; you choose which stay active.
+                </li>
+                <li>
+                  A free trial ends automatically, and there is no free plan on the hosted service. When a trial or a
+                  paid plan ends and you have not chosen a plan, the account has no plan: your websites stop
+                  collecting new data at once. Your dashboards and exports stay available for 30 days. If the account
+                  still has no plan 60 days after the plan ended, its websites and all of their analytics data are
+                  permanently deleted; the account itself is kept. We email the account&apos;s address when the plan
+                  ends, before the dashboards close and before anything is deleted, and nothing is deleted without
+                  that warning having been delivered. Choosing a plan at any point before deletion restores
+                  everything.
+                </li>
+                <li>
+                  The Founder plan is bought with a single payment and has no renewal. It lasts for as long as we
+                  operate the hosted service, on the limits published when you bought it, and includes features we
+                  add later. It is limited in number and its price rises as seats are sold. It has a monthly event
+                  allowance: collection pauses when a month exceeds it and resumes when the next month starts, and no
+                  usage is ever billed. It belongs to the account that bought it and cannot be transferred or resold.
+                  If we ever discontinue the hosted service we will give at least 90 days&apos; notice so that you
+                  can export your data or move to a self-hosted installation; a lifetime purchase is not refunded in
+                  that case beyond what the refund policy provides.
                 </li>
               </ul>
             </>

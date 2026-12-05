@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import SiteHeader from "../../components/marketing/SiteHeader";
 import SiteFooter from "../../components/marketing/SiteFooter";
 import PlanGrid from "../../components/marketing/PlanGrid";
+import LifetimeOffer from "../../components/marketing/LifetimeOffer";
 import { ButtonLink, Ico, SectionHead } from "../../components/marketing/ui";
 import { SIGNUP_URL } from "../../config/site";
 import { getPlans } from "../../lib/plans";
@@ -10,7 +11,7 @@ import { FAQ } from "../../lib/faq";
 
 export const metadata: Metadata = {
   title: "Pricing - Webyz",
-  description: "Simple event based pricing. Start free and move up only when you outgrow it.",
+  description: "Simple event based pricing. Every feature on every plan, a 30 day trial with no card, and a spending cap you set.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -18,7 +19,9 @@ export default async function PricingPage() {
   const result = await getPlans();
   const plans = result?.plans ?? null;
   const placeholder = result?.pricingStatus !== "final";
-  const billing = result?.billing ?? { purchasable: false, trial: null };
+  const billing = result?.billing ?? { purchasable: false, trial: null, freePlan: true, noPlan: null };
+  const lifetime = result?.lifetime ?? null;
+  const trialDays = billing.trial?.days ?? null;
 
   return (
     <>
@@ -38,7 +41,11 @@ export default async function PricingPage() {
                   Stay in control.
                 </>
               }
-              text="Pick the plan with the reports and headroom you need. Usage beyond your allowance is billed per thousand events up to a spending cap you set, and the free plan pauses at its limit instead of billing you."
+              text={
+                billing.freePlan
+                  ? "Pick the plan with the headroom you need. Usage beyond your allowance is billed per thousand events up to a spending cap you set, and the free plan pauses at its limit instead of billing you."
+                  : "Every plan has every feature; you choose by how much traffic, how many sites and how many people. Usage beyond your allowance is billed per thousand events, up to a spending cap you set."
+              }
             />
             <div className="mt-14">
               {plans && plans.length > 0 ? (
@@ -49,6 +56,11 @@ export default async function PricingPage() {
                 </div>
               )}
             </div>
+            {lifetime && (
+              <div className="mt-6">
+                <LifetimeOffer offer={lifetime} />
+              </div>
+            )}
           </div>
         </section>
 
@@ -70,10 +82,16 @@ export default async function PricingPage() {
 
         <section className="border-t border-border bg-bg py-20">
           <div className="container flex flex-col items-center text-center">
-            <h2 className="display text-[32px] sm:text-[40px]">Start on the free plan.</h2>
-            <p className="mt-4 text-[16px] text-text-secondary">Move up when you outgrow it, not before.</p>
+            <h2 className="display text-[32px] sm:text-[40px]">
+              {billing.freePlan ? "Start on the free plan." : trialDays ? `Try it for ${trialDays} days.` : "Start measuring."}
+            </h2>
+            <p className="mt-4 text-[16px] text-text-secondary">
+              {billing.freePlan
+                ? "Move up when you outgrow it, not before."
+                : "Every feature, no card. Choose a plan only if you want to keep it."}
+            </p>
             <ButtonLink href={SIGNUP_URL} size="lg" className="mt-8">
-              Start for free
+              {billing.freePlan ? "Start for free" : "Start the free trial"}
               <Ico name="arrow" className="h-4 w-4" />
             </ButtonLink>
           </div>

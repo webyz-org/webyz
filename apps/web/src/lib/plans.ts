@@ -46,7 +46,28 @@ export type PlansResponse = {
   billing: {
     purchasable: boolean;
     trial: { days: number; planCode: string } | null;
+    /** False once the free plan is retired: after the trial an account needs a plan. */
+    freePlan: boolean;
+    /** What happens to an account with no plan, when the free plan is retired. */
+    noPlan: { readOnlyDays: number; deleteAfterDays: number } | null;
   };
+  /** The one-payment plan and its live seat counter, or null when there is none. */
+  lifetime: LifetimeOffer | null;
+};
+
+/** `meta.lifetime` of the plan list. Every number is the API's. */
+export type LifetimeOffer = {
+  planName: string;
+  planDescription: string | null;
+  entitlements: Entitlements;
+  refundDays: number;
+  purchasable: boolean;
+  totalSeats: number;
+  seatsTaken: number;
+  seatsLeft: number;
+  /** Null when every seat is sold. */
+  current: { tier: number; priceCents: number; seatsLeftInTier: number } | null;
+  tiers: { tier: number; priceCents: number; seats: number; seatsLeft: number }[];
 };
 
 /**
@@ -92,7 +113,11 @@ export async function getPlans(): Promise<PlansResponse | null> {
       billing: {
         purchasable: Boolean(body?.meta?.billing?.purchasable),
         trial: body?.meta?.billing?.trial ?? null,
+        // An API from before the switch existed has a free plan.
+        freePlan: body?.meta?.billing?.freePlan !== false,
+        noPlan: body?.meta?.billing?.noPlan ?? null,
       },
+      lifetime: body?.meta?.lifetime ?? null,
     };
   } catch {
     return null;

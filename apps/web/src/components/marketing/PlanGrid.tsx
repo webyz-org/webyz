@@ -1,5 +1,5 @@
 import { SIGNUP_URL } from "../../config/site";
-import { compact, isUnlimited, money, type Entitlements, type Plan } from "../../lib/plans";
+import { compact, isUnlimited, money, type Entitlements, type Plan, type PlansResponse } from "../../lib/plans";
 import { ButtonLink, Ico } from "./ui";
 
 /**
@@ -35,7 +35,7 @@ export default function PlanGrid({
 }: {
   plans: Plan[];
   placeholder: boolean;
-  billing: { purchasable: boolean; trial: { days: number; planCode: string } | null };
+  billing: PlansResponse["billing"];
 }) {
   const cols = Math.min(Math.max(plans.length, 1), 4);
   const colsClass =
@@ -45,13 +45,27 @@ export default function PlanGrid({
   // says what a new account actually gets instead of offering a checkout that
   // would fail; the same code turns into a normal pricing page once the payment
   // provider and the price ids are in place.
+  // What a trial turns into: the free plan where there is one, otherwise the
+  // account needs a plan to keep collecting. Both come from the API.
+  const afterTrial = billing.freePlan
+    ? "then continues on the free plan"
+    : billing.noPlan
+      ? `then needs a plan to keep collecting; without one, tracking stops, dashboards stay readable for ${billing.noPlan.readOnlyDays} days and the data is deleted after ${billing.noPlan.deleteAfterDays}`
+      : "then needs a plan to keep collecting";
+  const trialLine = billing.trial
+    ? `Every new account starts with a ${billing.trial.days}-day ${planName(plans, billing.trial.planCode)} trial, no card needed, ${afterTrial}.`
+    : null;
   const notice = !billing.purchasable
-    ? billing.trial
-      ? `Paid plans are not on sale during the beta. Every new account starts with a ${billing.trial.days}-day ${planName(plans, billing.trial.planCode)} trial, then continues on the free plan. ${placeholder ? "The prices shown are provisional." : "Purchases open at the end of the beta at the prices shown."}`
-      : "Paid plans are not on sale during the beta. Start on the free plan; purchases open at the end of the beta."
+    ? trialLine
+      ? `Paid plans are not on sale during the beta. ${trialLine} ${placeholder ? "The prices shown are provisional." : "Purchases open at the end of the beta at the prices shown."}`
+      : billing.freePlan
+        ? "Paid plans are not on sale during the beta. Start on the free plan; purchases open at the end of the beta."
+        : "Paid plans are not on sale during the beta; purchases open at the end of it."
     : placeholder
-      ? "Prices and limits shown are provisional while we finalise pricing. Nothing is charged without a plan you choose, and the free plan stays free."
-      : null;
+      ? `Prices and limits shown are provisional while we finalise pricing. Nothing is charged without a plan you choose${billing.freePlan ? ", and the free plan stays free" : ""}.`
+      : !billing.freePlan
+        ? trialLine
+        : null;
 
   return (
     <div>

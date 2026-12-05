@@ -35,7 +35,7 @@ Prices are each vendor's published list price on 28 November 2026. They change, 
 
 | Tool | Best for | Free option | Paid cloud starts at | Licence | Cookies by default |
 | --- | --- | --- | --- | --- | --- |
-| Webyz | Simple, private website analytics | Free plan, and free to self-host | See [pricing](/pricing) | AGPL-3.0 | None |
+| Webyz | Simple, private website analytics | 30 day trial, no hosted free plan; free to self-host | See [pricing](/pricing) | AGPL-3.0 | None |
 | Plausible | Simple, private website analytics, EU hosted | 30 day trial, no free cloud plan | $9 per month for 10,000 pageviews | AGPL-3.0 | None |
 | Umami | Open source and self-hosting | Free Hobby plan with 100,000 events a month, and free to self-host | $20 per month for 1 million events | MIT | None |
 | Matomo | Deep reporting, a full GA replacement | Self-hosted Community edition is free | Cloud from a 50,000 hits a month tier, priced in your local currency | GPL v3 | Yes, can be disabled |
@@ -61,9 +61,9 @@ Webyz is privacy-first website analytics with one script and one dashboard. You 
 **What stands out**
 
 - **No cookies, nothing stored in the browser.** The tracker sets no cookies and writes nothing to your visitors' browsers, so Webyz on its own does not trigger a cookie banner. Other tools on your site may still require one, and the rules depend on your jurisdiction.
-- **A free plan, and paid plans priced by events.** Current limits and prices are on the [pricing page](/pricing).
+- **Plans priced by events, with every feature on each.** A 30 day trial with no card, then plans from $9 a month, or a one-payment plan while its seats last. There is no hosted free plan. Current limits and prices are on the [pricing page](/pricing).
 - **Open source.** The code is on [GitHub](https://github.com/webyz-org/webyz) under AGPL-3.0, and you can self-host it with Docker.
-- **Useful extras.** Google Search Console data, email reports, spike alerts, public dashboards, CSV export, a read-only API, and an import from Google Analytics 4, depending on plan.
+- **Useful extras.** Google Search Console data, email reports, spike alerts, public dashboards, CSV export, a read-only API, and an import from Google Analytics 4, on every plan.
 
 **Where it falls short**
 
@@ -153,7 +153,7 @@ Webyz is privacy-first website analytics with one script and one dashboard. You 
 | Deep reporting, ecommerce and customization | Matomo |
 | Product analytics, session replay and feature flags | PostHog |
 
-**Webyz or Plausible?** They solve the same problem. Pick Webyz if you want a free plan, or Search Console data next to your traffic. Pick Plausible if EU-only hosting or a longer track record matters more to you.
+**Webyz or Plausible?** They solve the same problem. Pick Webyz if you want Search Console data and uptime monitoring next to your traffic, more events for the money, or to pay once instead of monthly. Pick Plausible if EU-only hosting or a longer track record matters more to you.
 
 You do not always need the most complicated analytics platform. You need one that helps you understand your visitors, respects their privacy, and leads to better decisions.
 
@@ -179,7 +179,7 @@ A sensible middle path is to run a lightweight tool next to GA4 for a month and 
 ## Questions people ask
 
 **What is the best free Google Analytics alternative?**
-It depends on what free means to you. For a hosted free plan, PostHog (1 million events a month) and Umami Cloud (100,000 events a month) are the most generous, and Webyz has a free plan too. For free self-hosting, Umami and Matomo Community are the most mature.
+It depends on what free means to you. For a hosted free plan, PostHog (1 million events a month) and Umami Cloud (100,000 events a month) are the most generous. Webyz has no hosted free plan, only a 30 day trial. For free self-hosting, Umami and Matomo Community are the most mature, and Webyz is free to self-host too.
 
 **Do I still need a cookie banner with these tools?**
 No tool can answer that for your whole site. What you can check is the mechanism: Webyz, Plausible and Umami set no cookies, so none of them triggers a banner on its own. Matomo and PostHog use cookies unless you turn on their cookieless options. Other scripts on your pages, such as ad pixels, may still require a banner, and the rules vary by country.

@@ -188,6 +188,13 @@ export default function PrivacyPage() {
                 sets how far back the dashboard and API can look; that limit governs what is shown, and older data
                 is deleted when the website is deleted. Deleting a website removes all of its events and sessions.
               </p>
+              {/* core/billing/no-plan: runNoPlanLifecycle */}
+              <p>
+                <strong>Accounts without a plan.</strong> When a trial or a paid plan ends and no plan is chosen,
+                collection stops. If the account still has no plan 60 days later, its websites and all of their
+                analytics data are deleted; the account and its billing records are kept. We email the account&apos;s
+                address before that happens, and nothing is deleted without that warning having been delivered.
+              </p>
               <p>
                 <strong>Account data</strong> is kept while the account exists. Sessions expire after thirty days.
                 Password reset links expire after thirty minutes and are purged. Billing records are kept for as long
