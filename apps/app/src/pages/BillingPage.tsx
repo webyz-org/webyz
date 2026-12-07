@@ -375,7 +375,9 @@ function UsageCard({ summary: s }: { summary: UsageSummary }) {
               ? "Trials never bill. At the allowance, tracking pauses until you choose a plan."
               : s.access.state === "NO_PLAN"
                 ? "This account has no plan, so nothing is being collected or billed."
-                : "The free plan never bills. At the allowance, tracking pauses until the period resets or you upgrade."}
+                : s.plan.isLifetime
+                  ? "The Founder plan never bills. At the allowance, tracking pauses until the monthly allowance resets, or you can subscribe to a larger plan."
+                  : "The free plan never bills. At the allowance, tracking pauses until the period resets or you upgrade."}
           {u.lastComputedAt && ` Updated ${new Date(u.lastComputedAt).toLocaleTimeString()}.`}
         </p>
       </CardContent>

@@ -719,8 +719,10 @@ sitemap and canonical URLs. First deployed
   refund or chargeback ends it, a partial refund does not. `assignFreePlan`
   gives a holder the lifetime plan instead of the fallback row, which is how a
   holder who subscribed on top comes back to it. Both writers take the user
-  row lock. Not yet run against Paddle (sandbox or live); the fake provider's
-  `completeOneTimePurchase`, `refund` and `chargeback` stand in. Deleting the
+  row lock. Run against the Paddle sandbox on 7 Dec 2026 (runbook 10, item 10:
+  overlay checkout, grant, a partial refund kept the plan, the full amount
+  refunded revoked it); a chargeback cannot be produced there, so the fake
+  provider's `chargeback` stands in, and nothing has run live. Deleting the
   account deletes the purchase with it.
 - Plan changes (`core/billing/subscription/plan-change.service.ts`): a higher
   plan, or monthly to annual, is an upgrade and applies now with provider

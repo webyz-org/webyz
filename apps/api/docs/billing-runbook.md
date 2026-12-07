@@ -682,8 +682,30 @@ Done, and what was seen:
    Business plan: `transaction.paid`, `transaction.completed`,
    `subscription.created`, `subscription.activated` processed, $49.00 invoice
    recorded as paid, local row ACTIVE on Business, trial retired.
+10. The lifetime (Founder) plan, 7 Dec 2026, with
+    `sandbox/lifetime-purchase.ts` (`--create`, `--status`, `--refund`):
+    `setup.ts` created the Founder product and its 4 one-time prices and put
+    `adjustment.created` / `adjustment.updated` on the destination (17
+    events). A test account on a trial bought tier 1 through the overlay with
+    the test card: $59.00 plus $10.62 GST, $69.62 charged;
+    `transaction.paid` and `transaction.completed` processed, purchase PAID,
+    trial row retired, local ACTIVE row on Founder, seat counter 1 of 100,
+    the billing page showing the Founder plan without the offer card. A
+    partial refund of $10.00 (approved by the sandbox after about 4 minutes)
+    left the plan in place. A second refund of the remaining $59.62 took the
+    total to the full $69.62: purchase REFUNDED, Founder row CANCELED, the
+    fallback row created, seat counter back to 0, the refund email sent. The
+    refund total Paddle reports includes tax, as the transaction total does,
+    so the two compare. The approval webhooks were lost to a tunnel whose
+    address rotated and were recovered with `deliveries.ts --replay`; the
+    first replayed event alone revoked the plan, because the handler reads
+    the refund state from Paddle, not from the event.
 
 Still to exercise, and why not yet:
+
+- **A lifetime chargeback and its reversal.** The sandbox has no way to raise
+  a chargeback on a transaction; database tests cover both with the fake
+  provider.
 
 - **A failed payment and recovery.** `transaction.payment_failed` needs a
   card that declines (`4000 0000 0000 0002` at checkout); Retain's recovery
