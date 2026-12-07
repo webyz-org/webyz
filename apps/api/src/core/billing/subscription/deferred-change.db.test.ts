@@ -22,6 +22,7 @@ import { PrismaClient } from "../../../generated/prisma/client.js";
 import type { AppContext } from "../../../lib/context.js";
 import { PLAN_CATALOG, planRowFromCatalog } from "../catalog/index.js";
 import { FakeBillingProvider } from "../provider/fake.provider.js";
+import { setSubscriptionClockForTests } from "./clock.js";
 import { setBillingProvider } from "../provider/index.js";
 import { handlePaddleEvent } from "../provider/paddle.webhooks.js";
 import { cancelSubscription, resumeSubscription } from "../billing.service.js";
@@ -72,7 +73,8 @@ before(async () => {
   await prisma.plan.update({ where: { code: "business" }, data: { providerPriceMonthlyId: P.businessM, providerPriceYearlyId: P.businessY } });
   const user = await prisma.user.create({ data: { name: marker, email: `${marker}@example.test`, provider: "email" } });
   userId = user.id;
-  for (let i = 0; i < 5; i++) {
+  // Twelve sites: two more than Starter's 10, well inside Growth's 30.
+  for (let i = 0; i < 12; i++) {
     await prisma.website.create({
       data: { name: `s${i}`, domain: `${marker}-${i}.example.test`, userId, createdAt: new Date(NOW.getTime() + i * 60_000) },
     });
@@ -82,6 +84,8 @@ before(async () => {
 beforeEach(async () => {
   if (!RUN) return;
   fake = new FakeBillingProvider({ now: () => NOW });
+  // The sync reads this clock when its caller passes no time (clock.ts).
+  setSubscriptionClockForTests(() => NOW);
   for (const [key, price] of Object.entries(P)) fake.registerPrice(price, key.endsWith("Y") ? "year" : "month");
   setBillingProvider(fake);
   await prisma.subscription.deleteMany({ where: { userId } });
@@ -91,6 +95,7 @@ beforeEach(async () => {
 });
 
 after(async () => {
+  setSubscriptionClockForTests(null);
   if (!RUN) return;
   setBillingProvider(null);
   for (const s of saved) {
@@ -132,7 +137,7 @@ test("a downgrade bills nothing now, pins the paid-for plan, and records when it
   assert.equal(sub.pendingPlanId, ids.starter);
   assert.equal(sub.pendingBillingCycle, "MONTHLY");
   assert.equal(sub.pendingChangeAt?.toISOString(), BOUNDARY.toISOString());
-  assert.equal(await activeCount(), 5, "no site is touched yet");
+  assert.equal(await activeCount(), 12, "no site is touched yet");
   assert.ok((await kinds(sub.id)).includes("subscription_changed"), "the customer is told when it applies");
 
   // The provider carries the new price already: that is how it bills the lower
@@ -162,11 +167,11 @@ test("the apply job moves the plan across at the boundary and not before, and is
   assert.equal(sub.plan.code, "starter");
   assert.equal(sub.pendingPlanId, null);
   assert.equal(sub.pendingChangeAt, null);
-  assert.equal(await activeCount(), 3, "Starter allows three sites; the oldest stay active");
+  assert.equal(await activeCount(), 10, "Starter allows ten sites; the oldest stay active");
   const inactive = await prisma.website.findMany({ where: { userId, isActive: false } });
   assert.equal(inactive.length, 2);
   assert.ok(inactive.every((w) => w.restrictionReason === "PLAN_CHANGE"));
-  assert.equal(await prisma.website.count({ where: { userId } }), 5, "nothing deleted");
+  assert.equal(await prisma.website.count({ where: { userId } }), 12, "nothing deleted");
 
   // Second run: nothing due, nothing changed, no second email.
   const second = await applyDuePlanChanges(ctx, fake, d("2026-10-05T01:00:00Z"));
@@ -228,7 +233,7 @@ test("an upgrade supersedes a pending downgrade and applies now", { skip }, asyn
   assert.equal(sub.plan.code, "business");
   assert.equal(sub.pendingPlanId, null);
   assert.equal(providerPrice(s.id), P.businessM);
-  assert.equal(await activeCount(), 5, "Business allows all five");
+  assert.equal(await activeCount(), 12, "Business allows all twelve");
 
   // The old boundary arrives: there is nothing left to apply.
   await applyDuePlanChanges(ctx, fake, AFTER);
@@ -244,7 +249,7 @@ test("cancelling while a downgrade is pending keeps both facts until the period 
   assert.equal(sub.plan.code, "growth", "still on what was paid for");
   assert.equal(sub.cancelAt?.toISOString(), BOUNDARY.toISOString());
   assert.equal(sub.pendingPlanId, ids.starter, "the downgrade survives, in case the customer resumes");
-  assert.equal(await activeCount(), 5, "nothing restricted while access continues");
+  assert.equal(await activeCount(), 12, "nothing restricted while access continues");
 
   // Resuming keeps the downgrade, which is what the customer asked for.
   await resumeSubscription(ctx, fake, userId);
@@ -266,5 +271,5 @@ test("a pending change the provider never took follows the provider rather than 
   const sub = await live();
   assert.equal(sub.plan.code, "growth", "never bill Starter's entitlements against a Growth charge");
   assert.equal(sub.pendingPlanId, null, "the stale pending record is cleared");
-  assert.equal(await activeCount(), 5);
+  assert.equal(await activeCount(), 12);
 });

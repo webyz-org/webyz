@@ -13,6 +13,7 @@ import { PrismaClient } from "../../../generated/prisma/client.js";
 import type { AppContext } from "../../../lib/context.js";
 import { PLAN_CATALOG, planRowFromCatalog } from "../catalog/index.js";
 import { FakeBillingProvider } from "../provider/fake.provider.js";
+import { setSubscriptionClockForTests } from "./clock.js";
 import type { ProviderInvoice } from "../provider/billing-provider.js";
 import { assignFreePlan } from "../free-plan.service.js";
 import {
@@ -89,6 +90,8 @@ before(async () => {
 beforeEach(async () => {
   if (!RUN) return;
   fake = new FakeBillingProvider({ now: () => NOW });
+  // The sync reads this clock when its caller passes no time (clock.ts).
+  setSubscriptionClockForTests(() => NOW);
   fake.registerPrice(PRICE.growthMonth, "month");
   fake.registerPrice(PRICE.growthYear, "year");
   fake.registerPrice(PRICE.businessMonth, "month");
@@ -120,6 +123,7 @@ beforeEach(async () => {
 });
 
 after(async () => {
+  setSubscriptionClockForTests(null);
   if (!RUN) return;
   setBillingProvider(null);
   for (const saved of savedPrices) {

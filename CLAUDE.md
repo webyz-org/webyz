@@ -80,6 +80,12 @@ failure while every subtest passed. Put the code under test in a module that
 takes its dependencies as arguments, which is the convention everywhere else in
 `core/`.
 
+A database test that pins a date for the fake provider must pin the
+subscription clock too (`setSubscriptionClockForTests`,
+`core/billing/subscription/clock.ts`): `syncSubscription` reads the wall clock
+when its caller passes no `now`, and ten tests failed from 5 Oct 2026 on
+because the wall clock had crossed the dates they were written around.
+
 Tests never send real email. `core/email/transports.ts` forces the console
 transport whenever `NODE_TEST_CONTEXT` is set (Node sets it in every process
 the test runner spawns), and the `test` script blanks `RESEND_API_KEY` as well.

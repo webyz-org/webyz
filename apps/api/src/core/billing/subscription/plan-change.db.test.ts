@@ -13,6 +13,7 @@ import { PrismaClient } from "../../../generated/prisma/client.js";
 import type { AppContext } from "../../../lib/context.js";
 import { PLAN_CATALOG, planRowFromCatalog } from "../catalog/index.js";
 import { FakeBillingProvider } from "../provider/fake.provider.js";
+import { setSubscriptionClockForTests } from "./clock.js";
 import { setBillingProvider } from "../provider/index.js";
 import { cancelSubscription } from "../billing.service.js";
 import { endSubscription, markPaymentFailed, markPaymentSucceeded, syncSubscription } from "./lifecycle.service.js";
@@ -66,6 +67,8 @@ before(async () => {
 beforeEach(async () => {
   if (!RUN) return;
   fake = new FakeBillingProvider({ now: () => NOW });
+  // The sync reads this clock when its caller passes no time (clock.ts).
+  setSubscriptionClockForTests(() => NOW);
   for (const [key, price] of Object.entries(P)) fake.registerPrice(price, key.endsWith("Y") ? "year" : "month");
   setBillingProvider(fake);
   await prisma.subscription.deleteMany({ where: { userId } });
@@ -75,6 +78,7 @@ beforeEach(async () => {
 });
 
 after(async () => {
+  setSubscriptionClockForTests(null);
   if (!RUN) return;
   setBillingProvider(null);
   for (const s of saved) await prisma.plan.update({ where: { code: s.code }, data: { providerPriceMonthlyId: s.m, providerPriceYearlyId: s.y } });

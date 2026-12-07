@@ -16,6 +16,7 @@ import type {
   ProviderSubscription,
 } from "../provider/billing-provider.js";
 import { baseItemOf, deriveBasePeriod, deriveBillingCycle, deriveUsagePeriod } from "./periods.js";
+import { subscriptionNow } from "./clock.js";
 
 /**
  * Provider-agnostic subscription lifecycle. Webhook adapters translate vendor
@@ -65,7 +66,7 @@ export const syncSubscription = async (
 ): Promise<void> => {
   const { prisma } = ctx;
   const sub = incoming;
-  const now = opts.now ?? new Date();
+  const now = opts.now ?? subscriptionNow();
   const meta: SubscriptionMeta = { ...sub.metadata, ...(hint ?? {}) };
 
   const existing = await prisma.subscription.findUnique({
