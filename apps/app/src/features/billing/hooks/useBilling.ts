@@ -1,3 +1,4 @@
+import { useIsDemo } from "../../demo/demo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { openCheckout } from "../paddle";
@@ -26,8 +27,11 @@ export const usePlans = () =>
 
 export const usageSummaryKey = ["billing-usage"];
 
-export const useUsageSummary = () =>
-  useQuery({ queryKey: usageSummaryKey, queryFn: getUsageSummaryApi, staleTime: 60_000 });
+/** Not asked for on the live demo: its visitors have no account, and the request would only fail. */
+export const useUsageSummary = () => {
+  const demo = useIsDemo();
+  return useQuery({ queryKey: usageSummaryKey, queryFn: getUsageSummaryApi, staleTime: 60_000, enabled: !demo });
+};
 
 export const useSetSpendCap = () => {
   const qc = useQueryClient();

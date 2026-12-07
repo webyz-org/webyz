@@ -2,7 +2,9 @@ import { FastifyReply, FastifyRequest } from "fastify";
 
 import { sendResponse } from "../http/helper/send-response.js";
 import { resolveRetainedWindow, retentionMeta } from "../core/billing/entitlements/retention.js";
-import { getAccessibleWebsite, getManagedWebsite } from "../core/website/website.service.js";
+import { getManagedWebsite } from "../core/website/website.service.js";
+import { isDemoSite } from "../core/demo/demo.config.js";
+import { siteAccessDenied } from "../errors/domain-errors.js";
 import { getGoalDetail } from "../core/analytics/goals.service.js";
 import {
   FunnelInput,
@@ -29,14 +31,20 @@ type PeriodQuery = {
   to?: string;
 };
 
+/**
+ * The site for a read. The route's `readSite` has let through the owner, a
+ * member, or anyone on the generated demo site; this repeats the refusal for
+ * a public share of any other site, so the rule holds if a route forgets it.
+ */
+const readableWebsite = (request: FastifyRequest) => {
+  if (request.siteRole === "public" && !isDemoSite(request.website)) throw siteAccessDenied();
+  return request.website;
+};
+
 const resolveOwnedWindow = async (
   request: FastifyRequest<{ Params: SiteParams }>,
 ) => {
-  const website = await getAccessibleWebsite(
-    request.ctx,
-    request.session.userId,
-    request.params.siteId,
-  );
+  const website = readableWebsite(request);
   // Cut to the owner's retention like every other analytics read.
   const range = await resolveRetainedWindow(request.ctx, {
     ownerId: website.userId,
@@ -53,11 +61,7 @@ export const listFunnelsController = async (
   request: FastifyRequest<{ Params: SiteParams }>,
   reply: FastifyReply,
 ) => {
-  const website = await getAccessibleWebsite(
-    request.ctx,
-    request.session.userId,
-    request.params.siteId,
-  );
+  const website = readableWebsite(request);
   const funnels = await listFunnels(request.ctx, website.id);
   return sendResponse(reply, funnels);
 };

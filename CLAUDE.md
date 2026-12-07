@@ -347,6 +347,33 @@ and site search terms (`searchTermBreakdown`, terms read from `url_query` by
 `SEARCH_TERM_EXPR` in `filters.ts` over `SEARCH_PARAMS`), each with a filter
 (`title`, `hostname`, `search_term`).
 
+The live demo (`core/demo/`, `DEMO_SITE=on`, off by default; built 8 Dec
+2026, not yet deployed) is one fictional public site, "Larkspur" at
+`larkspur.example`, whose traffic is generated into the ordinary ClickHouse
+tables and read through the ordinary API, so the demo is the real dashboard.
+`demo.config.ts` holds everything the site contains (pages, sources, goals,
+funnels) and `isDemoSite`: a public site whose share slug is the fixed `demo`,
+which only `ensureDemoSite` writes (real slugs are 22 random characters).
+`generator.ts` is a pure function of time: every session derives from the
+minute it starts in, ids included, so `rowsForWindow(site, after, until)`
+partitions time and a repeated run writes identical rows. The minute job
+`demo-traffic` writes from the newest generated event to now (events last,
+because they are the watermark), 180 days on first run in slices of 12 days;
+a session row is written once, when its last activity falls in the window,
+so the MV-fed `hourly_aggregates` sees it once. The owner is an account with
+no password on an `.invalid` address, on a comped Business row (anything else
+would fall to no-plan and get the site deleted). Ingest refuses the demo site
+with a 202. The funnel list, funnel analysis and goal detail reads answer
+signed out for the demo site only (`readSite` in `routes/v1/conversions.ts`);
+a public share of any other site still gets 401 there. The dashboard mounts
+its own Pages, Outbound, Journeys and Conversions pages at `/demo/*` under
+`DemoLayout`; `useSiteScope` gives a page its site and link base in both
+worlds and a `demo` flag that hides whatever manages the site, and
+`useUsageSummary` and `FeatureGate` skip the account there. Not in the demo:
+the Realtime visitor list, Search, Uptime, exports, settings. Changing the
+generator's numbers changes sessions still in flight at that moment, nothing
+else; old rows stay as written.
+
 ## API architecture
 
 Layered, one direction only: `routes` -> `controllers` -> `core/<domain>/*.service` -> `db/clickhouse/*` or Prisma.

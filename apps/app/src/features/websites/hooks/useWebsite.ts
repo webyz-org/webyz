@@ -21,8 +21,8 @@ import type { Website } from "../types";
 
 const websitesKey = ["websites"];
 
-export const useWebsites = () =>
-  useQuery({ queryKey: websitesKey, queryFn: getWebsitesApi });
+export const useWebsites = (enabled = true) =>
+  useQuery({ queryKey: websitesKey, queryFn: getWebsitesApi, enabled });
 
 export const useWebsite = (siteId?: string) =>
   useQuery({
@@ -36,8 +36,8 @@ export const useWebsite = (siteId?: string) =>
  * but every analytics endpoint is keyed by site id. Resolve one to the other
  * from the already-cached site list rather than adding a lookup endpoint.
  */
-export const useSiteByDomain = (domain?: string) => {
-  const { data, isLoading, isError } = useWebsites();
+export const useSiteByDomain = (domain?: string, enabled = true) => {
+  const { data, isLoading, isError } = useWebsites(enabled);
 
   const site: Website | undefined = domain
     ? data?.find((w) => w.domain === domain)

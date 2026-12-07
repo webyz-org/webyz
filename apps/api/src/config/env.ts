@@ -264,3 +264,11 @@ export const UPTIME_CANARY_URLS = listEnv(process.env.UPTIME_CANARY_URLS, [
 ]);
 /** `off` stops the uptime scheduler; monitors stay as they are. */
 export const UPTIME_CHECKS = (process.env.UPTIME_CHECKS ?? "on").trim().toLowerCase() !== "off";
+
+/**
+ * The live demo (core/demo): `on` creates one public site with generated
+ * traffic, served at the dashboard's /demo, and keeps it current. For the
+ * hosted product, which links to it from the marketing site; off by default,
+ * so a self-hosted install has no site it did not create.
+ */
+export const DEMO_SITE = (process.env.DEMO_SITE ?? "off").trim().toLowerCase() === "on";

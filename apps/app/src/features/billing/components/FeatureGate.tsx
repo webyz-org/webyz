@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Lock } from "lucide-react";
 
 import { useEntitlements, type FeatureKey } from "../hooks/useEntitlements";
+import { useIsDemo } from "../../demo/demo";
 
 /**
  * Renders its children only when the account's plan includes `feature`;
@@ -23,6 +24,9 @@ export default function FeatureGate({
   children: ReactNode;
 }) {
   const { entitlements, planName, isLoading } = useEntitlements();
+  // The demo site's plan carries every feature, and the API is what decides.
+  const demo = useIsDemo();
+  if (demo) return <>{children}</>;
 
   if (isLoading || !entitlements) {
     return <div className="h-40 animate-pulse rounded-xl bg-black/5 dark:bg-white/10" />;

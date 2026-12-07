@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ArrowLeft, Route } from "lucide-react";
 import { Line } from "react-chartjs-2";
 import {
@@ -18,7 +18,7 @@ import PeriodPicker from "../features/dashboard/components/PeriodPicker";
 import { useRealtime } from "../features/dashboard/hooks/useDashboard";
 import { usePageDetail } from "../features/pages/hooks/usePages";
 import { formatBucketLabel } from "../features/pages/lib/format";
-import { useSiteByDomain } from "../features/websites/hooks/useWebsite";
+import { useSiteScope } from "../features/websites/hooks/useSiteScope";
 import { periodQuery, usePeriod } from "../shared/hooks/usePeriod";
 import { periodLabel } from "../config/periods";
 import BreakdownList from "../shared/components/BreakdownList";
@@ -58,8 +58,7 @@ const SectionCard = ({
 
 
 export default function PageDetailPage() {
-  const { domain } = useParams<{ domain: string }>();
-  const { site, isLoading: siteLoading, notFound } = useSiteByDomain(domain);
+  const { site, isLoading: siteLoading, notFound, base, demo } = useSiteScope();
 
   const [searchParams] = useSearchParams();
   const { period, from, to, setPeriod } = usePeriod();
@@ -148,7 +147,7 @@ export default function PageDetailPage() {
           {path ? "Site not found" : "No page selected"}
         </h1>
         <Link
-          to={site ? `/sites/${site.domain}/pages` : "/sites"}
+          to={site ? `${base}/pages` : demo ? "/" : "/sites"}
           className="mt-3 inline-block text-sm text-primary hover:underline"
         >
           {site ? "Back to pages" : "Back to sites"}
@@ -157,7 +156,7 @@ export default function PageDetailPage() {
     );
   }
 
-  const listHref = `/sites/${site.domain}/pages?${periodQuery(period, from, to)}`;
+  const listHref = `${base}/pages?${periodQuery(period, from, to)}`;
   const title = detail.data?.title || "";
 
   const metricCards = [
@@ -212,7 +211,7 @@ export default function PageDetailPage() {
 
             {liveVisitors > 0 && (
               <Link
-                to={`/sites/${site.domain}/realtime`}
+                to={demo ? base : `${base}/realtime`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs text-text-secondary hover:text-text-primary"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
@@ -227,7 +226,7 @@ export default function PageDetailPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <Link
-            to={`/sites/${site.domain}/journeys?path=${encodeURIComponent(path)}&${periodQuery(period, from, to)}`}
+            to={`${base}/journeys?path=${encodeURIComponent(path)}&${periodQuery(period, from, to)}`}
             className="flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
           >
             <Route size={14} />

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link } from "react-router";
 
 import PeriodPicker from "../features/dashboard/components/PeriodPicker";
 import FilterBar from "../features/dashboard/components/FilterBar";
 import FilterButton from "../features/dashboard/components/FilterButton";
 import ExportMenu from "../features/dashboard/components/ExportMenu";
 import SegmentsMenu from "../features/segments/components/SegmentsMenu";
+import { DEMO_SLUG } from "../features/demo/demo";
 import RetentionNotice from "../features/billing/components/RetentionNotice";
 import SiteFavicon from "../features/websites/components/SiteFavicon";
 import OutboundTrend from "../features/outbound/components/OutboundTrend";
@@ -19,7 +20,7 @@ import {
   useOutboundTimeseries,
 } from "../features/dashboard/hooks/useDashboard";
 import type { Column, OutboundGroup, OutboundRow } from "../features/dashboard/types";
-import { useSiteByDomain } from "../features/websites/hooks/useWebsite";
+import { useSiteScope } from "../features/websites/hooks/useSiteScope";
 import { periodQuery, usePeriod } from "../shared/hooks/usePeriod";
 import { INTERVAL_LABELS, intervalOptionsFor } from "../config/periods";
 import { countryFlag, countryName, formatCount, formatPercent } from "../shared/lib/format";
@@ -70,8 +71,7 @@ const Change = ({ now, before }: { now: number; before: number }) => {
  * `download` filter and the CSV export.
  */
 export default function OutboundLinksPage() {
-  const { domain } = useParams<{ domain: string }>();
-  const { site, isLoading: siteLoading, notFound } = useSiteByDomain(domain);
+  const { site, isLoading: siteLoading, notFound, base, demo } = useSiteScope();
   const { period, from, to, setPeriod } = usePeriod();
   const { filters, wire, hasFilters, setFilter } = useFilters();
 
@@ -111,7 +111,7 @@ export default function OutboundLinksPage() {
     return (
       <div className={CONTAINER + " py-16 text-center"}>
         <h1 className="text-lg font-semibold">Site not found</h1>
-        <Link to="/sites" className="mt-3 inline-block text-sm text-primary hover:underline">
+        <Link to={demo ? "/" : "/sites"} className="mt-3 inline-block text-sm text-primary hover:underline">
           Back to sites
         </Link>
       </div>
@@ -196,9 +196,13 @@ export default function OutboundLinksPage() {
           <>
             <div className="flex flex-wrap items-center gap-2">
                       <FilterButton />
-                      <SegmentsMenu mode="owner" siteId={site.id} canManage={site.role !== "viewer"} />
+                      {demo ? (
+                        <SegmentsMenu mode="shared" slug={DEMO_SLUG} />
+                      ) : (
+                        <SegmentsMenu mode="owner" siteId={site.id} canManage={site.role !== "viewer"} />
+                      )}
                       <PeriodPicker value={period} from={from} to={to} onChange={setPeriod} />
-                      <ExportMenu scope={scope} />
+                      {!demo && <ExportMenu scope={scope} />}
                     </div>
           </>
         }
@@ -222,10 +226,15 @@ export default function OutboundLinksPage() {
         <div className="rounded-xl border border-border bg-surface px-5 py-14 text-center">
           <p className="text-sm font-medium text-text-primary">No outbound link clicks in this period.</p>
           <p className="mt-1 text-[13px] text-text-muted">
-            Counting them needs <code className="text-[12px]">data-outbound-links="true"</code> on the script tag, under{" "}
-            <Link to={`/sites/${site.domain}/settings`} className="text-brand-ink hover:underline">
-              site settings
-            </Link>
+            Counting them needs <code className="text-[12px]">data-outbound-links="true"</code> on the script tag
+            {!demo && (
+              <>
+                , under{" "}
+                <Link to={`${base}/settings`} className="text-brand-ink hover:underline">
+                  site settings
+                </Link>
+              </>
+            )}
             .
           </p>
         </div>
@@ -297,7 +306,7 @@ export default function OutboundLinksPage() {
 
           <p className="mt-6 text-[12px] text-text-muted">
             Click any row to narrow the page to it. The{" "}
-            <Link to={`/sites/${site.domain}?${periodQuery(period, from, to)}`} className="text-brand-ink hover:underline">
+            <Link to={`${base}?${periodQuery(period, from, to)}`} className="text-brand-ink hover:underline">
               overview
             </Link>{" "}
             keeps the same filters.

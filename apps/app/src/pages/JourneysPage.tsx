@@ -1,4 +1,4 @@
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { RotateCcw } from "lucide-react";
 
 import JourneyFlow from "../features/dashboard/components/JourneyFlow";
@@ -6,7 +6,7 @@ import PeriodPicker from "../features/dashboard/components/PeriodPicker";
 import { useJourneys } from "../features/dashboard/hooks/useDashboard";
 import FeatureGate from "../features/billing/components/FeatureGate";
 import RetentionNotice from "../features/billing/components/RetentionNotice";
-import { useSiteByDomain } from "../features/websites/hooks/useWebsite";
+import { useSiteScope } from "../features/websites/hooks/useSiteScope";
 import { usePeriod } from "../shared/hooks/usePeriod";
 import type { JourneyMetric } from "../features/dashboard/types";
 import PageHeader from "../shared/components/PageHeader";
@@ -22,8 +22,7 @@ const DEFAULT_DEPTH = 5;
  * previously explored roots.
  */
 export default function JourneysPage() {
-  const { domain } = useParams<{ domain: string }>();
-  const { site, isLoading: siteLoading, notFound } = useSiteByDomain(domain);
+  const { site, isLoading: siteLoading, notFound, demo } = useSiteScope();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const { period, from, to, setPeriod } = usePeriod();
@@ -59,7 +58,7 @@ export default function JourneysPage() {
     return (
       <div className="mx-auto max-w-[1280px] px-4 md:px-6 py-16 text-center">
         <h1 className="text-lg font-semibold">Site not found</h1>
-        <Link to="/sites" className="mt-3 inline-block text-sm text-primary hover:underline">
+        <Link to={demo ? "/" : "/sites"} className="mt-3 inline-block text-sm text-primary hover:underline">
           Back to sites
         </Link>
       </div>

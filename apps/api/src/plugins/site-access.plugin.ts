@@ -15,6 +15,8 @@ export type ResolvedSite = {
   timezone: string;
   userId: string;
   isPublic: boolean;
+  /** The share slug; `demo` marks the generated demo site (core/demo). */
+  publicSlug: string | null;
   /** bcrypt hash guarding the public dashboard; null when the link is enough. */
   sharePasswordHash: string | null;
   /** Everyone besides the owner with access, and what they may do. */
@@ -61,7 +63,7 @@ const siteAccessPlugin: FastifyPluginAsync = async (fastify) => {
         const site = JSON.parse(cached) as Partial<ResolvedSite>;
         // Entries written before members and share passwords existed lack
         // the fields; treat them as a miss rather than as "no members".
-        if (Array.isArray(site.members) && "sharePasswordHash" in site) {
+        if (Array.isArray(site.members) && "sharePasswordHash" in site && "publicSlug" in site) {
           return site as ResolvedSite;
         }
       } catch {
@@ -78,6 +80,7 @@ const siteAccessPlugin: FastifyPluginAsync = async (fastify) => {
         timezone: true,
         userId: true,
         isPublic: true,
+        publicSlug: true,
         sharePasswordHash: true,
         members: { select: { userId: true, role: true } },
       },

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import PeriodPicker from "../features/dashboard/components/PeriodPicker";
@@ -20,7 +20,7 @@ import {
   useConversions,
   useCustomEvents,
 } from "../features/dashboard/hooks/useDashboard";
-import { useSiteByDomain } from "../features/websites/hooks/useWebsite";
+import { useSiteScope } from "../features/websites/hooks/useSiteScope";
 import { usePeriod } from "../shared/hooks/usePeriod";
 import { formatCount } from "../shared/lib/format";
 import type { FunnelMetric } from "../features/conversions/types";
@@ -33,8 +33,7 @@ import PageHeader from "../shared/components/PageHeader";
  * and space. Every control lives in the URL so views are linkable.
  */
 export default function ConversionsPage() {
-  const { domain } = useParams<{ domain: string }>();
-  const { site, isLoading: siteLoading, notFound } = useSiteByDomain(domain);
+  const { site, isLoading: siteLoading, notFound, base, demo } = useSiteScope();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get("tab") === "funnels" ? "funnels" : "goals";
@@ -95,7 +94,7 @@ export default function ConversionsPage() {
     return (
       <div className="mx-auto max-w-[1280px] px-4 md:px-6 py-16 text-center">
         <h1 className="text-lg font-semibold">Site not found</h1>
-        <Link to="/sites" className="mt-3 inline-block text-sm text-primary hover:underline">
+        <Link to={demo ? "/" : "/sites"} className="mt-3 inline-block text-sm text-primary hover:underline">
           Back to sites
         </Link>
       </div>
@@ -172,12 +171,14 @@ export default function ConversionsPage() {
               <p className="mx-auto mt-1 max-w-sm text-sm text-text-muted">
                 A goal tracks a custom event or a page visit as a conversion.
               </p>
-              <Link
-                to={`/sites/${site.domain}/settings?section=goals`}
-                className="mt-3 inline-block text-sm text-primary hover:underline"
-              >
-                Create goals in site settings
-              </Link>
+              {!demo && (
+                <Link
+                  to={`${base}/settings?section=goals`}
+                  className="mt-3 inline-block text-sm text-primary hover:underline"
+                >
+                  Create goals in site settings
+                </Link>
+              )}
             </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-border bg-surface">
@@ -236,12 +237,14 @@ export default function ConversionsPage() {
               </div>
               <div className="border-t border-border px-4 py-2 text-xs text-text-muted">
                 Click a goal for its trend and audience.{" "}
-                <Link
-                  to={`/sites/${site.domain}/settings?section=goals`}
-                  className="text-primary hover:underline"
-                >
-                  Manage goals
-                </Link>
+                {!demo && (
+                  <Link
+                    to={`${base}/settings?section=goals`}
+                    className="text-primary hover:underline"
+                  >
+                    Manage goals
+                  </Link>
+                )}
               </div>
             </div>
           )}
@@ -283,14 +286,16 @@ export default function ConversionsPage() {
               </button>
             ))}
 
-            <button
-              type="button"
-              onClick={() => setBuilder("create")}
-              className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary"
-            >
-              <Plus size={14} />
-              New funnel
-            </button>
+            {!demo && (
+              <button
+                type="button"
+                onClick={() => setBuilder("create")}
+                className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary"
+              >
+                <Plus size={14} />
+                New funnel
+              </button>
+            )}
           </div>
 
           {builderOpen && (
@@ -339,20 +344,22 @@ export default function ConversionsPage() {
                   A funnel shows how many visitors make it through an ordered
                   sequence of pages and events, and where they drop off.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setBuilder("create")}
-                  className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-                >
-                  Create your first funnel
-                </button>
+                {!demo && (
+                  <button
+                    type="button"
+                    onClick={() => setBuilder("create")}
+                    className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+                  >
+                    Create your first funnel
+                  </button>
+                )}
               </div>
             )
           ) : selectedFunnel ? (
             <div className="rounded-xl border border-border bg-surface p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">{selectedFunnel.name}</h2>
-                <div className="flex items-center gap-1">
+                <div className={demo ? "hidden" : "flex items-center gap-1"}>
                   <button
                     type="button"
                     onClick={() => setBuilder("edit")}

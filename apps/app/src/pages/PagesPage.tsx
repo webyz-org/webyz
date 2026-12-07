@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { History, Search } from "lucide-react";
 
 import PeriodPicker from "../features/dashboard/components/PeriodPicker";
@@ -10,7 +10,7 @@ import {
   useDebouncedValue,
   usePages,
 } from "../features/pages/hooks/usePages";
-import { useSiteByDomain } from "../features/websites/hooks/useWebsite";
+import { useSiteScope } from "../features/websites/hooks/useSiteScope";
 import { periodQuery, usePeriod } from "../shared/hooks/usePeriod";
 import type {
   PageDisplayMode,
@@ -39,8 +39,7 @@ const DEFAULT_LIMIT = 25;
  * their whole page list.
  */
 export default function PagesPage() {
-  const { domain } = useParams<{ domain: string }>();
-  const { site, isLoading: siteLoading, notFound } = useSiteByDomain(domain);
+  const { site, isLoading: siteLoading, notFound, base, demo } = useSiteScope();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const { period, from, to, setPeriod } = usePeriod();
@@ -130,7 +129,7 @@ export default function PagesPage() {
 
   const hasAnyData = (pages.data?.summary.pageviews ?? 0) > 0;
   const detailHref = (path: string) =>
-    `/sites/${site.domain}/pages/detail?path=${encodeURIComponent(path)}&${periodQuery(period, from, to)}`;
+    `${base}/pages/detail?path=${encodeURIComponent(path)}&${periodQuery(period, from, to)}`;
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 md:px-6">
@@ -212,12 +211,14 @@ export default function PagesPage() {
             <p className="mx-auto mt-1 max-w-sm text-sm text-text-muted">
               Pages will appear here once visitors start browsing your website.
             </p>
-            <Link
-              to={`/sites/${site.domain}/setup`}
-              className="mt-3 inline-block text-sm text-primary hover:underline"
-            >
-              Check your tracker installation
-            </Link>
+            {!demo && (
+              <Link
+                to={`${base}/setup`}
+                className="mt-3 inline-block text-sm text-primary hover:underline"
+              >
+                Check your tracker installation
+              </Link>
+            )}
           </div>
         ) : !pages.isLoading && hasAnyData && !pages.data?.results.length ? (
           <div className="rounded-xl border border-border bg-surface p-10 text-center text-sm text-text-muted">

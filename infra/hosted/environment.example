@@ -22,6 +22,8 @@ CLICKHOUSE_PASSWORD=
 REGISTRATION=disabled
 # 64 hex chars: openssl rand -hex 32
 ENCRYPTION_KEY=
+# on = the public live demo at app.<domain>/demo (a made-up site, generated traffic)
+DEMO_SITE=on
 TRUST_PROXY=1
 LOG_LEVEL=info
 

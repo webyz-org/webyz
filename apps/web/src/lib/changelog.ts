@@ -47,6 +47,18 @@ export const sortItems = (items: readonly ChangeItem[]): ChangeItem[] =>
 
 export const RELEASES: Release[] = [
   {
+    slug: "live-demo",
+    date: "2026-12-07",
+    title: "A live demo you can click through",
+    summary: "See the dashboard working before you sign up, on a made-up site with generated traffic.",
+    items: [
+      {
+        kind: "new",
+        text: "A live demo of the real dashboard, no account needed. Open it from the top of this site and click through the overview, pages, outbound links, journeys, goals and funnels. The site in it is fictional and its visitors are generated; everything else is what you get.",
+      },
+    ],
+  },
+  {
     slug: "plans-and-founder",
     date: "2026-12-06",
     title: "Every feature on every plan, a one-payment plan, and no more free plan",

@@ -26,12 +26,24 @@ import InvitationPage from "../pages/InvitationPage";
 import { AuthErrorPage, AuthSuccessPage } from "../pages/AuthCallbackPage";
 import ProtectedRoute from "./ProtectedRoute";
 import MainLayout from "../shared/layouts/MainLayout";
+import DemoLayout from "../shared/layouts/DemoLayout";
+import DemoDashboardPage from "../pages/DemoDashboardPage";
 
 export default function Router() {
   return (
     <Routes>
       {/* Public share link: no auth, no app shell. */}
       <Route path="/share/:slug" element={<SharedDashboardPage />} />
+      {/* The live demo: the site pages over one public site with generated
+          traffic, read-only, no account (features/demo). */}
+      <Route element={<DemoLayout />}>
+        <Route path="/demo" element={<DemoDashboardPage />} />
+        <Route path="/demo/pages" element={<PagesPage />} />
+        <Route path="/demo/pages/detail" element={<PageDetailPage />} />
+        <Route path="/demo/outbound" element={<OutboundLinksPage />} />
+        <Route path="/demo/journeys" element={<JourneysPage />} />
+        <Route path="/demo/conversions" element={<ConversionsPage />} />
+      </Route>
       {/* Team invitation link: works signed out, explains what to sign in with. */}
       <Route path="/invitations/:token" element={<InvitationPage />} />
 

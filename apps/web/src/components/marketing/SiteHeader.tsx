@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 
-import { GITHUB_URL, LOGIN_URL, SIGNUP_URL } from "../../config/site";
+import { DEMO_URL, GITHUB_URL, LOGIN_URL, SIGNUP_URL } from "../../config/site";
 import { ButtonLink, GithubMark, Ico } from "./ui";
 import MenuAutoClose from "./MenuAutoClose";
 
@@ -15,6 +15,7 @@ export const PRODUCT_AREAS = [
 ];
 
 const NAV = [
+  { href: DEMO_URL, label: "Live demo" },
   { href: "/pricing", label: "Pricing" },
   { href: "/docs", label: "Docs" },
   { href: "/blog", label: "Blog" },

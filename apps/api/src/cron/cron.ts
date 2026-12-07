@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 
 import { redis } from "../lib/redis.js";
-import { BILLING_ENABLED, BOT_CLUSTER_FILTER, FREE_PLAN_RETIRED, NODE_ENV, UPTIME_CHECKS } from "../config/env.js";
+import { BILLING_ENABLED, BOT_CLUSTER_FILTER, DEMO_SITE, FREE_PLAN_RETIRED, NODE_ENV, UPTIME_CHECKS } from "../config/env.js";
 import { syncUsageJob } from "./sync-usage.job.js";
 import { chargeOverageJob } from "./charge-overage.job.js";
 import { applyPlanChangesJob } from "./apply-plan-changes.job.js";
@@ -16,6 +16,7 @@ import { emailReportsJob } from "./email-reports.job.js";
 import { trafficAlertsJob } from "./traffic-alerts.job.js";
 import { siteImportsJob } from "./site-imports.job.js";
 import { uptimeChecksJob } from "./uptime-checks.job.js";
+import { demoTrafficJob } from "./demo-traffic.job.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -168,6 +169,15 @@ const jobs = (): Job[] => [
     delayMs: 20_000,
     run: uptimeChecksJob,
     enabled: UPTIME_CHECKS,
+  },
+  {
+    // The live demo's generated traffic, written as it "happens" so the demo
+    // dashboard's realtime count and today's numbers move (core/demo).
+    name: "demo-traffic",
+    everyMs: MINUTE,
+    delayMs: 50_000,
+    run: demoTrafficJob,
+    enabled: DEMO_SITE,
   },
 ];
 

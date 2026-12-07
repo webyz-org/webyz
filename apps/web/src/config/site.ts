@@ -13,6 +13,8 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3
 
 export const SIGNUP_URL = `${APP_URL}/signup`;
 export const LOGIN_URL = `${APP_URL}/login`;
+/** The live demo: the real dashboard over a made-up site with generated traffic (the API's DEMO_SITE). */
+export const DEMO_URL = `${APP_URL}/demo`;
 
 /**
  * The repository the landing page's open-source section links to. Taken from

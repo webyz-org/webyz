@@ -11,6 +11,7 @@ import { deriveAccess } from "../billing/state/access-state.js";
 import { isConnectivityError } from "./connectivity.js";
 import { INGEST_HOSTNAME_CHECK } from "../../config/env.js";
 import { hostnameMatchesSite } from "../../utils/hostname.js";
+import { isDemoSite } from "../demo/demo.config.js";
 
 export const track = async (
   deps: { clickhouse: ClickHouseClient; redis?: LockRedis },
@@ -54,7 +55,7 @@ export type IngestResult =
   | {
       allowed: false;
       status: 202 | 404 | 429;
-      code: "website_not_found" | "quota_exceeded" | "site_inactive" | "payment_required" | "hostname_mismatch" | "no_plan";
+      code: "website_not_found" | "quota_exceeded" | "site_inactive" | "payment_required" | "hostname_mismatch" | "no_plan" | "demo_site";
       message: string;
     };
 
@@ -86,6 +87,8 @@ export async function checkIngestAllowed(
     domain: string;
     isBlocked: boolean;
     isActive: boolean;
+    isPublic: boolean;
+    publicSlug: string | null;
     user: {
       subscriptions: {
         status: "ACTIVE" | "CANCELED" | "PAST_DUE" | "TRIALING" | "INCOMPLETE" | "UNPAID";
@@ -107,6 +110,8 @@ export async function checkIngestAllowed(
         domain: true,
         isBlocked: true,
         isActive: true,
+        isPublic: true,
+        publicSlug: true,
         user: {
           select: {
             subscriptions: {
@@ -146,6 +151,17 @@ export async function checkIngestAllowed(
   // A site id is public (it is in the snippet). Events from a page on some
   // other domain are someone else's traffic, or someone's attempt to pollute
   // this site's numbers; drop them quietly. Subdomains and localhost pass.
+  // The demo site's traffic is generated (core/demo). Its id is public like
+  // any other, so real events for it are someone decorating the demo.
+  if (isDemoSite(website)) {
+    return {
+      allowed: false,
+      status: 202,
+      code: "demo_site",
+      message: "The demo site does not accept events.",
+    };
+  }
+
   if (INGEST_HOSTNAME_CHECK && pageHostname && !hostnameMatchesSite(pageHostname, website.domain)) {
     return {
       allowed: false,

@@ -7,7 +7,7 @@ import SiteFooter from "../components/marketing/SiteFooter";
 import WhoAccordion from "../components/marketing/WhoAccordion";
 import { BendArrow, CurlArrow, HookArrow, SmallArrow, Sparkle, Squiggle, Sticker } from "../components/marketing/Doodles";
 import { ButtonLink, Ico, ProductFrame } from "../components/marketing/ui";
-import { GITHUB_URL, SIGNUP_URL } from "../config/site";
+import { DEMO_URL, GITHUB_URL, SIGNUP_URL } from "../config/site";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -96,9 +96,14 @@ export default function Home() {
                 Understand where your visitors come from, what they do, and what converts, without the complexity of
                 traditional analytics. One script, one dashboard, your data.
               </p>
-              <ButtonLink href={SIGNUP_URL} tone="blue" size="lg" className="mt-8 px-6">
-                Start for free
-              </ButtonLink>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <ButtonLink href={SIGNUP_URL} tone="blue" size="lg" className="px-6">
+                  Start for free
+                </ButtonLink>
+                <ButtonLink href={DEMO_URL} tone="outline" size="lg" className="px-6">
+                  See the live demo
+                </ButtonLink>
+              </div>
             </div>
 
             {/* Collage: three tilted tiles of real UI, stickers and drawn arrows.

@@ -198,6 +198,12 @@ test("funnels: the write paths are gated too, not only the list", { skip }, asyn
 
 test("funnels: unauthenticated is 401, and an entitled user still cannot reach another owner's site", { skip }, async () => {
   assert.equal((await call("GET", `/api/v1/websites/${accounts.growth.siteId}/funnels`, null)).status, 401);
+  // A public share opens the dashboard, not the funnels behind it: only the
+  // generated demo site (core/demo) answers these reads signed out.
+  assert.equal((await call("GET", `/api/v1/websites/${accounts.growthPublic.siteId}/funnels`, null)).status, 401);
+  assert.equal((await call("GET", `/api/v1/websites/${accounts.growthPublic.siteId}/goals/none/detail`, null)).status, 401);
+  const viewer = await call("GET", `/api/v1/websites/${accounts.growthPublic.siteId}/funnels`, accounts.business);
+  assert.equal(viewer.status, 403, JSON.stringify(viewer.body));
   // authorizeSite runs before the plan check so the owner's plan decides; a
   // caller who is neither owner nor member is refused there, with the same
   // answer every other site-scoped route gives, before any plan is consulted.
