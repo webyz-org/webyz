@@ -22,7 +22,7 @@ export const FAQ = [
   },
   {
     q: "Do I need a cookie banner?",
-    a: "That depends on your jurisdiction and how you configure the script, so treat this as information rather than legal advice. Webyz sets a single first-party session cookie, respects Do Not Track by default and offers a visitor opt-out.",
+    a: "That depends on your jurisdiction and how you configure the script, so treat this as information rather than legal advice. The Webyz script sets no cookies and stores nothing in your visitors' browsers; the one exception is a flag saved for a visitor who chooses to opt out. It respects Do Not Track by default and offers that visitor opt-out.",
   },
   {
     q: "Does Webyz store IP addresses?",
