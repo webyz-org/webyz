@@ -671,7 +671,8 @@ sitemap and canonical URLs. First deployed
   enforcement functions take an optional scope; database tests MUST pass it, or
   they act on every account in the dev database.
 - The Free plan can be retired (`FREE_PLAN=off`, default `on`; `core/billing/no-plan/`,
-  runbook 3a). Not yet switched on anywhere. The fallback `plans` row (`isFree`)
+  runbook 3a). On for the hosted product since 7 Dec 2026
+  (`FREE_PLAN_RETIRED_AT=2026-12-07T10:23:06Z`). The fallback `plans` row (`isFree`)
   stays the place every ended plan lands (trial expiry, cancellation, the
   hourly backfill); the switch changes what the row means. Retired, a free row
   newer than `FREE_PLAN_RETIRED_AT` (required with the switch, the instant it was turned off; boot fails without it) is a no-plan row
@@ -722,7 +723,9 @@ sitemap and canonical URLs. First deployed
   row lock. Run against the Paddle sandbox on 7 Dec 2026 (runbook 10, item 10:
   overlay checkout, grant, a partial refund kept the plan, the full amount
   refunded revoked it); a chargeback cannot be produced there, so the fake
-  provider's `chargeback` stands in, and nothing has run live. Deleting the
+  provider's `chargeback` stands in. The live product and its 4 prices were
+  provisioned on 7 Dec 2026 and the offer is on sale; no live purchase has
+  been made yet. Deleting the
   account deletes the purchase with it.
 - Plan changes (`core/billing/subscription/plan-change.service.ts`): a higher
   plan, or monthly to annual, is an upgrade and applies now with provider

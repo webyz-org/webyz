@@ -356,6 +356,11 @@ WHERE kind LIKE 'no_plan%' OR kind = 'free_plan_retired' GROUP BY kind;
 
 ## 3b. The lifetime (Founder) plan
 
+Live since 7 Dec 2026: `setup.ts --webhook` with `ALLOW_LIVE=1` created the
+Founder product and its 4 one-time prices and put the two `adjustment.*`
+events on the api.webyz.io destination (17 events); the same release set
+`FREE_PLAN=off`. No live purchase or refund has been made yet.
+
 One payment, the `founder` plan for good (`core/billing/lifetime`). Numbers
 live in `BILLING_CONFIG.lifetime` and the `founder` entry of
 `plans.config.ts`: 4 tiers of 25 seats at 59, 79, 99 and 129 USD, 100 seats in
