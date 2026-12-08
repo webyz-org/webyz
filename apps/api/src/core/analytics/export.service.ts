@@ -1,4 +1,6 @@
 import type { AppContext } from "../../lib/context.js";
+import type { RevenueScope } from "../../db/clickhouse/revenue.js";
+import { getRevenueGraph } from "../revenue/graph.service.js";
 import type { BreakdownDimension } from "./breakdown.service.js";
 import type { AnalyticsFilters } from "../../db/clickhouse/filters.js";
 import type { Interval } from "../../db/clickhouse/timeseries.js";
@@ -95,6 +97,8 @@ export type ExportInput = {
   filters?: AnalyticsFilters;
   /** Imported days to include, as on the dashboard. */
   imported?: ImportedContext | null;
+  /** Set for a site that records revenue: adds a `revenue` column in its currency. */
+  revenue?: RevenueScope | null;
 };
 
 /** Daily buckets unless the window is short enough for hourly ones to be readable. */
@@ -116,10 +120,21 @@ export const getExportTable = async (ctx: AppContext, input: ExportInput): Promi
     detailed: true,
     filters: input.filters,
     imported: input.imported,
+    revenue: input.revenue,
   });
 
+  // Session dimensions carry revenue; pages, titles and search terms do not.
+  const withRevenue = data.results.some((r) => r.revenue !== undefined);
   return {
-    columns: [dimension, "visitors", "visits", "pageviews", "bounce_rate", "visit_duration"],
+    columns: [
+      dimension,
+      "visitors",
+      "visits",
+      "pageviews",
+      "bounce_rate",
+      "visit_duration",
+      ...(withRevenue ? [`revenue_${input.revenue!.currency.toLowerCase()}`] : []),
+    ],
     rows: data.results.map((r) => [
       r.name,
       r.visitors,
@@ -127,6 +142,7 @@ export const getExportTable = async (ctx: AppContext, input: ExportInput): Promi
       r.pageviews ?? null,
       r.bounce_rate ?? null,
       r.visit_duration ?? null,
+      ...(withRevenue ? [r.revenue ?? 0] : []),
     ]),
   };
 };
@@ -183,8 +199,17 @@ const timeseriesTable = async (ctx: AppContext, input: ExportInput): Promise<Exp
     }),
   );
 
+  const revenue = input.revenue
+    ? await getRevenueGraph(
+        ctx,
+        { websiteId: input.websiteId, from: input.from, to: input.to, interval, timezone: input.timezone, filters: input.filters },
+        input.revenue,
+      )
+    : null;
+  if (revenue) series.push(new Map(revenue.labels.map((label, i) => [label, revenue.plot[i]])));
+
   return {
-    columns: ["date", ...TIMESERIES_METRICS],
+    columns: ["date", ...TIMESERIES_METRICS, ...(input.revenue ? [`revenue_${input.revenue.currency.toLowerCase()}`] : [])],
     rows: labels.map((label) => [label, ...series.map((byBucket) => byBucket.get(label) ?? 0)]),
   };
 };

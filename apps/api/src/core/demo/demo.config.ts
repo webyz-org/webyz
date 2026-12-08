@@ -198,8 +198,20 @@ export const DOWNLOADS: Weighted<string> = [
   [`https://${DEMO_DOMAIN}/files/sprint-planning-template.pdf`, 40],
 ];
 
+/**
+ * Revenue: some signups subscribe at once, which gives the demo a Revenue
+ * tile, a paid goal and money per source. Larkspur's made-up monthly prices
+ * in USD (a yearly plan costs ten months) and the share of each plan's
+ * signups that pay.
+ */
+export const DEMO_CURRENCY = "USD";
+export const PURCHASE_EVENT_NAME = "Subscription";
+export const PLAN_PRICES: Record<string, number> = { solo: 12, team: 49, company: 199 };
+export const PAID_SHARE: Record<string, number> = { solo: 0.45, team: 0.3, company: 0.18 };
+
 export const GOALS: { name: string; eventName?: string; pagePath?: string }[] = [
   { name: "Signup", eventName: "Signup" },
+  { name: "Paid subscription", eventName: PURCHASE_EVENT_NAME },
   { name: "Visit pricing", pagePath: "/pricing" },
   { name: "Template download", eventName: "File Download" },
   { name: "Watched the tour", eventName: "Tour Video: Play" },

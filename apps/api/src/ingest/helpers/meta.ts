@@ -7,6 +7,8 @@ export const MAX_META_VALUE_LENGTH = 500;
 
 export const normalizeMeta = (
   payload: TrackingPayload,
+  /** Keys already read into typed fields (revenue), so not properties too. */
+  consumed: readonly string[] = [],
 ): { keys: string[]; values: string[] } => {
   const keys: string[] = [];
   const values: string[] = [];
@@ -29,6 +31,7 @@ export const normalizeMeta = (
     "ts",
     "e",
     "sd",
+    ...consumed,
   ]);
 
   for (const [key, value] of Object.entries(payload)) {

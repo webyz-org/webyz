@@ -5,7 +5,9 @@ import {
   pageBreakdown,
   searchTermBreakdown,
   sessionBreakdown,
+  sessionRevenueByDimension,
 } from "../../db/clickhouse/breakdown.js";
+import type { RevenueScope } from "../../db/clickhouse/revenue.js";
 import { calculatePercentage } from "./helpers.js";
 import { readFor, type ImportedContext } from "../imports/imported-window.js";
 
@@ -27,6 +29,8 @@ export type BreakdownInput = {
   conversion?: { eventName?: string | null; pagePath?: string | null };
   /** Imported days this request may merge (core/imports/imported-window.ts). */
   imported?: ImportedContext | null;
+  /** Set when the request may see money; adds `revenue` to session-dimension rows. */
+  revenue?: RevenueScope | null;
 };
 
 export type BreakdownResult = {
@@ -38,6 +42,8 @@ export type BreakdownResult = {
     pageviews?: number;
     bounce_rate?: number;
     visit_duration?: number;
+    /** Net revenue of the visits in this row, in the site's currency. */
+    revenue?: number;
   }>;
   meta: {
     page: number;
@@ -95,6 +101,28 @@ export const getBreakdown = async (
           imported,
         });
 
+  // Revenue is credited to visits, so it exists for session dimensions only;
+  // pages, titles and search terms are many per visit and have no share of it.
+  const sessionDimension =
+    input.dimension !== "page" && input.dimension !== "title" && input.dimension !== "search_term";
+  const revenue =
+    input.revenue && sessionDimension && rows.length
+      ? await sessionRevenueByDimension(
+          clickhouse,
+          {
+            websiteId: input.websiteId,
+            from: input.from,
+            to: input.to,
+            dimension: input.dimension as SessionDimension,
+            filters: input.filters,
+            pagePath: input.pagePath,
+            conversion: input.conversion,
+            names: rows.map((row) => row.name),
+          },
+          input.revenue,
+        )
+      : null;
+
   const totalVisitors = rows[0]?.total_visitors ?? 0;
   const totalItems = rows[0]?.dimension_count ?? 0;
 
@@ -103,6 +131,7 @@ export const getBreakdown = async (
       name: row.name,
       visitors: row.visitors,
       percentage: calculatePercentage(row.visitors, totalVisitors),
+      ...(revenue && { revenue: revenue.get(row.name) ?? 0 }),
       ...(input.detailed && {
         visits: "visits" in row ? Number(row.visits) : undefined,
         pageviews: row.pageviews,

@@ -15,6 +15,13 @@ import { bucketLabels } from "./main-graph.service.js";
 import { getBreakdown } from "./breakdown.service.js";
 import { calculatePercentage } from "./helpers.js";
 import { badRequest, notFound } from "../../errors/http-errors.js";
+import {
+  revenueByEventQuery,
+  revenueTimeseriesQuery,
+  revenueTotalsQuery,
+  roundMoney,
+  type RevenueScope,
+} from "../../db/clickhouse/revenue.js";
 
 export type GoalRecord = {
   id: string;
@@ -77,6 +84,8 @@ export const getConversions = async (
     filters?: AnalyticsFilters;
     /** Imported days: event goals read imported events, page goals imported pages. */
     imported?: ImportedContext | null;
+    /** Set when the request may see money: event goals gain `revenue`. */
+    revenue?: RevenueScope | null;
   },
 ) => {
   const goals = await listGoals(ctx, input.websiteId);
@@ -97,7 +106,7 @@ export const getConversions = async (
   // belong to that family; the denominator is the planned site total.
   const eventsRead = readFor(input.imported, "event");
   const pagesRead = readFor(input.imported, "page");
-  const [matches, nativeVisitors, importedEvents, importedPages, [importedTotals]] = await Promise.all([
+  const [matches, nativeVisitors, importedEvents, importedPages, [importedTotals], revenue] = await Promise.all([
     goalMatchesQuery(ctx.clickhouse, {
       websiteId: input.websiteId,
       from: input.from,
@@ -119,6 +128,13 @@ export const getConversions = async (
       ? importedGroupsQuery(ctx.clickhouse, { websiteId: input.websiteId, read: pagesRead, nameExpr: "page", names: pagePaths })
       : [],
     importedTotalsQuery(ctx.clickhouse, input.websiteId, [readFor(input.imported, null)]),
+    input.revenue
+      ? revenueByEventQuery(
+          ctx.clickhouse,
+          { websiteId: input.websiteId, from: input.from, to: input.to, filters: input.filters, eventNames },
+          input.revenue,
+        )
+      : null,
   ]);
   const totalVisitors = nativeVisitors + importedTotals.visitors;
 
@@ -154,6 +170,8 @@ export const getConversions = async (
       visitors,
       completions: hit?.completions ?? 0,
       conversion_rate: calculatePercentage(visitors, totalVisitors),
+      // Money belongs to events; a page goal has none (null, not zero).
+      ...(revenue && { revenue: goal.eventName ? (revenue.get(goal.eventName)?.revenue ?? 0) : null }),
     };
   });
 
@@ -186,6 +204,8 @@ export const getGoalDetail = async (
     from: number;
     to: number;
     timezone: string;
+    /** Set when the request may see money and the goal is an event. */
+    revenue?: RevenueScope | null;
   },
 ) => {
   const goal = await ctx.prisma.goal.findFirst({
@@ -197,6 +217,8 @@ export const getGoalDetail = async (
   const labels = bucketLabels(input.from, input.to, interval, input.timezone);
 
   const conversion = { eventName: goal.eventName, pagePath: goal.pagePath };
+  const scope = goal.eventName ? (input.revenue ?? null) : null;
+  const revenueWindow = { websiteId: input.websiteId, from: input.from, to: input.to, eventName: goal.eventName };
   const breakdown = (dimension: "source" | "device" | "country") =>
     getBreakdown(ctx, {
       websiteId: input.websiteId,
@@ -207,9 +229,10 @@ export const getGoalDetail = async (
       page: 1,
       detailed: false,
       conversion,
+      revenue: scope,
     });
 
-  const [matches, totalVisitors, series, sources, devices, countries] =
+  const [matches, totalVisitors, series, sources, devices, countries, revenueTotals, revenueSeries] =
     await Promise.all([
       goalMatchesQuery(ctx.clickhouse, {
         websiteId: input.websiteId,
@@ -235,6 +258,10 @@ export const getGoalDetail = async (
       breakdown("source"),
       breakdown("device"),
       breakdown("country"),
+      scope ? revenueTotalsQuery(ctx.clickhouse, revenueWindow, scope) : null,
+      scope
+        ? revenueTimeseriesQuery(ctx.clickhouse, { ...revenueWindow, interval, timezone: input.timezone }, scope)
+        : null,
     ]);
 
   const visitors = matches.reduce((sum, r) => sum + Number(r.visitors), 0);
@@ -255,6 +282,20 @@ export const getGoalDetail = async (
       total_visitors: totalVisitors,
       conversion_rate: calculatePercentage(visitors, totalVisitors),
     },
+    ...(scope && revenueTotals && {
+      revenue: {
+        currency: scope.currency,
+        revenue: revenueTotals.revenue,
+        orders: revenueTotals.orders,
+        average_order: revenueTotals.orders ? roundMoney(revenueTotals.gross / revenueTotals.orders) : 0,
+        refunds: revenueTotals.refunds,
+        unconverted: revenueTotals.unconverted,
+        plot: (() => {
+          const money = new Map((revenueSeries ?? []).map((r) => [r.t, r.value]));
+          return labels.map((l) => money.get(l) ?? 0);
+        })(),
+      },
+    }),
     trend: {
       labels,
       plot: labels.map((l) => byBucket.get(l) ?? 0),
@@ -276,12 +317,20 @@ export const getCustomEvents = async (
     limit: number;
     filters?: AnalyticsFilters;
     imported?: ImportedContext | null;
+    revenue?: RevenueScope | null;
   },
 ) => {
   const eventsRead = readFor(input.imported, "event");
-  const [native, imported] = await Promise.all([
+  const [native, imported, revenue] = await Promise.all([
     customEventNamesQuery(clickhouse, input),
     eventsRead ? importedGroupsQuery(clickhouse, { websiteId: input.websiteId, read: eventsRead, nameExpr: "event" }) : [],
+    input.revenue
+      ? revenueByEventQuery(
+          clickhouse,
+          { websiteId: input.websiteId, from: input.from, to: input.to, filters: input.filters },
+          input.revenue,
+        )
+      : null,
   ]);
 
   // Native rows are already capped at `limit`; an event that only exists in
@@ -304,6 +353,7 @@ export const getCustomEvents = async (
       visitors: r.visitors,
       completions: r.completions,
       percentage: calculatePercentage(r.visitors, total),
+      ...(revenue && { revenue: revenue.get(r.name)?.revenue ?? 0 }),
     })),
   };
 };

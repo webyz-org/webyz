@@ -58,6 +58,79 @@ For links the script delays navigation just long enough to get the event out, un
 
 Events appear on the dashboard's Conversions card as custom events; make one a goal to count conversions and use it in funnels. Clicking an event on the dashboard filters everything to sessions that fired it and opens a Properties tab that breaks the event down by any property you sent (`Signup` by `plan`, say). Property names and values are stored as free text. Do not put personal data in them. `url`, `path`, `title`, `name`, `ref`, `lang` and `screen` are reserved payload keys and cannot be property names.
 
+## Revenue
+
+Any custom event can carry money. Add three properties:
+
+```js
+webyz.event("Purchase", {
+  revenue: 49.99,      // in the currency's main unit: 49.99, not 4999
+  currency: "USD",     // ISO 4217; optional, defaults to the site's reporting currency
+  order_id: "A-1001",  // optional, recommended: the same order is counted once
+});
+```
+
+Or from markup:
+
+```html
+<button data-analytics-event="Purchase" data-analytics-revenue="49.99" data-analytics-currency="USD">Buy</button>
+```
+
+There is nothing to set up first: an event with a readable `revenue` is counted from the moment it arrives, whether or not a goal exists for it. Make the event a goal to see its revenue beside its conversion rate.
+
+- **Where it shows.** A Revenue tile and graph metric on the overview, with orders, average order and revenue per visitor; a Revenue column on goals and custom events; and revenue per source, channel, campaign, country, device and every other visit breakdown in the expanded views and CSV exports. Revenue is credited to the visit it happened in, so a source's revenue is what its visits spent.
+- **Currency.** Each site has one reporting currency (site settings, Goals). An event in another currency is converted when it arrives, at that day's rate, and the amount you sent is kept beside it. Rates come from the European Central Bank by default (about thirty currencies; see `EXCHANGE_RATE_URLS` in the configuration guide for more). An amount in a currency with no rate is stored but left out of totals, and the dashboard says how many payments that affects.
+- **Refunds.** Send a negative amount: `webyz.event("Refund", { revenue: -49.99 })`. Revenue is net of refunds; orders and the average order count sales only.
+- **Duplicates.** A confirmation page that is reloaded sends its event again. With an `order_id`, an order already seen for the site in the last 30 days is dropped whole, so neither the revenue nor the conversion is counted twice. Without one, every event counts.
+- **Mistakes are visible.** If `revenue` is not a plain number (`"12abc"`, `"1e3"`, `"49,99"`), is zero, or `currency` is not a known code, the event is kept and `revenue`, `currency` and `order_id` stay ordinary properties, where the Properties tab shows what was sent. Nothing is guessed.
+- **Shared dashboards** do not show revenue unless you turn that on in site settings.
+- `revenue`, `currency` and `order_id` are therefore reserved on events that carry a readable amount. Do not put personal data in `order_id`.
+
+Revenue sent this way is what your pages report: a visitor with an ad blocker, a payment that completes later (a bank transfer) or a subscription renewal that happens with no visit is not seen, so it reads lower than your payment provider. Connecting the provider closes that gap.
+
+### Payment providers
+
+Connect Stripe or Paddle in site settings (Goals, Payment providers) and Webyz reads the payments itself: every charge, renewal, refund and chargeback, whether or not a confirmation page loaded. You paste a read-only API key; nothing is installed at the provider and no webhook is set up.
+
+- **Stripe:** a restricted key with Read access to Charges and Refunds, Payment Disputes, and Checkout Sessions.
+- **Paddle:** an API key with Read access to Transactions and Adjustments.
+
+**What an amount is.** For both providers, revenue is what the customer paid: after discounts, tax included, before the provider's fees. It matches Stripe's gross volume and Paddle's transaction totals, not your payout. Paddle is the merchant of record and keeps the tax, so a Paddle seller's earnings are lower than this figure by the tax and Paddle's fee.
+
+**Chargebacks.** A chargeback is subtracted when it is opened, because that is when the provider takes the money. If you win it, the amount is added back on the day the provider returned it, as revenue and not as an order, so order counts and the average order are untouched. A Stripe inquiry (an early warning that has not become a chargeback) moves no money at any stage, including when it closes unescalated after 120 days, and is not counted. Stripe disputes are re-read for 120 days so a late decision is picked up.
+
+The key is checked, stored encrypted and never shown again; it can read, never charge or refund. On connecting, the last 12 months arrive over the next minutes, and new payments within about ten minutes after that. Disconnecting removes the key and that provider's payments from the site.
+
+**Crediting a payment to a visit.** A provider knows who paid, not which visit led to it, and Webyz keeps no cookie that could tell it. So the checkout has to carry the visit's id, which the script will hand you:
+
+```js
+const visit = await webyz.sessionId(); // null if there is none; never throws
+
+// Stripe Checkout, on your server
+stripe.checkout.sessions.create({ ...(visit ? { client_reference_id: visit } : {}), ... }); // or metadata: { webyz_session_id: visit }
+
+// Stripe Payment Link
+location.href = visit ? paymentLink + "?client_reference_id=" + encodeURIComponent(visit) : paymentLink;
+
+// Paddle.js
+Paddle.Checkout.open({ items, customData: { webyz_session_id: visit } });
+```
+
+`webyz.sessionId()` asks the server, because nothing is stored in the browser. The id is the random id of the current visit, which ends after 30 idle minutes, and is only ever given to the browser the visit belongs to.
+
+**If people sign up first and pay later** (a free trial, a freemium plan), take the id at signup, not at checkout: store `await webyz.sessionId()` on the user's record when the account is created, and pass that stored value when you create the checkout days or weeks later. A visit that ended long ago is still credited, so the payment goes to the source that brought the signup, not to the bookmark the customer returned through. This is the pattern to use for any subscription product.
+
+- A payment whose checkout carried the id of a visit that exists for the site is credited to that visit: its source, campaign, country and device. A refund follows the payment it reverses.
+- **Renewals and repeat orders follow the customer.** A payment with no visit of its own is credited to the visit of the same provider customer's first credited payment. A subscription that began from a newsletter link keeps counting for the newsletter on every renewal, with nothing more to pass. The buyer is counted once.
+- Every other payment is still counted in revenue and orders, and shown as **Unattributed** under the overview: customers whose first payment carried no id, and ids that match no visit. Nothing is guessed from email, time or amount.
+- Revenue belongs to the day it was paid, and to the source of the visit it is credited to, however long ago that visit was. A source's row shows it in the expanded tables when the source also had visits in the period on screen; filtering by the source always includes it.
+- The Payment providers card shows how many of the last 30 days' payments were credited to a visit. If it says none, the checkout is not passing the id.
+- There is no visitor id that outlives a visit, by design: a visitor who comes back on another day and pays without a stored id is credited to that day's visit.
+- **No double counting.** If your pages also send a revenue event, give it the provider's id as `order_id` (the Stripe charge, payment intent or checkout session id, or the Paddle transaction id). The payment replaces the event; without a matching `order_id` both are counted.
+- If you use `client_reference_id` for something else, use the metadata key instead.
+
+A self-hosted server needs `ENCRYPTION_KEY` set to store a provider key (see the configuration guide).
+
 ## Automatic events
 
 Three things every site wants counted need no code beyond an attribute on the script tag.

@@ -36,6 +36,8 @@ export const useSiteScope = () => {
     publicSlug: DEMO_SLUG,
     hasPassword: false,
     role: "viewer",
+    currency: data.currency,
+    revenuePublic: true,
     createdAt: "",
     updatedAt: "",
   };

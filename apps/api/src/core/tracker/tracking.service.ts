@@ -51,7 +51,8 @@ export const track = async (
 };
 
 export type IngestResult =
-  | { allowed: true }
+  /** `currency` is the site's reporting currency; absent when the site could not be read. */
+  | { allowed: true; currency?: string }
   | {
       allowed: false;
       status: 202 | 404 | 429;
@@ -85,6 +86,7 @@ export async function checkIngestAllowed(
 ): Promise<IngestResult> {
   let website: {
     domain: string;
+    currency: string;
     isBlocked: boolean;
     isActive: boolean;
     isPublic: boolean;
@@ -108,6 +110,7 @@ export async function checkIngestAllowed(
       where: { id: websiteId },
       select: {
         domain: true,
+        currency: true,
         isBlocked: true,
         isActive: true,
         isPublic: true,
@@ -210,5 +213,5 @@ export async function checkIngestAllowed(
     };
   }
 
-  return { allowed: true };
+  return { allowed: true, currency: website.currency };
 }

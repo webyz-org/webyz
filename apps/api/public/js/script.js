@@ -28,7 +28,10 @@
  *   data-respect-dnt     "false" to ignore Do Not Track (respected by default)
  *   data-debug           "true" to log to the console
  *
- * Public API: window.webyz.event(name, props), .pageview(), .optOut(), .optIn()
+ * Public API: window.webyz.event(name, props), .pageview(), .optOut(), .optIn(),
+ * .sessionId() (a promise of this visit's id, for a checkout to carry so a
+ * payment from a connected provider is credited to the visit; null when
+ * there is none)
  *
  * Storage: none. The tracker sets no cookies and writes nothing to the
  * browser; visitors and sessions are derived on the server from a hash that
@@ -236,6 +239,26 @@
         if (!response.ok) throw new Error("HTTP " + response.status);
         utils.log("sent", payload);
       });
+    },
+
+    // This visit's id, asked of the server because nothing is stored here.
+    // Resolves null rather than rejecting: a checkout must never fail
+    // because analytics could not answer.
+    session: function () {
+      if (!config.endPoint || !config.siteId || !window.fetch || utils.shouldIgnore()) {
+        return Promise.resolve(null);
+      }
+      var base = config.endPoint.split("?")[0].replace(/\/+$/, "");
+      return fetch(base + "/session?sid=" + encodeURIComponent(config.siteId), { credentials: "omit" })
+        .then(function (response) {
+          return response.ok ? response.json() : null;
+        })
+        .then(function (body) {
+          return body && typeof body.id === "string" && body.id ? body.id : null;
+        })
+        .catch(function () {
+          return null;
+        });
     },
 
     sendImage: function (payload) {
@@ -734,6 +757,9 @@
     },
     pageview: function (custom) {
       return tracker.pageview(custom);
+    },
+    sessionId: function () {
+      return network.session();
     },
     optOut: function () {
       try {

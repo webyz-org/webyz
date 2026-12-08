@@ -57,11 +57,11 @@ export default fp(async (fastify: FastifyInstance, opts) => {
   // back to the GET pixel. It never needs credentials. Everything else is a
   // strict allowlist of our own front ends, with credentials, because auth
   // rides on a cookie.
-  const TRACK_PATH = "/api/v1/track";
+  const TRACK_PATHS = new Set(["/api/v1/track", "/api/v1/track/session"]);
   fastify.register(cors, {
     delegator: (req, cb) => {
       const path = (req.raw.url ?? "").split("?")[0];
-      if (path === TRACK_PATH) {
+      if (TRACK_PATHS.has(path)) {
         return cb(null, { origin: true, credentials: false, methods: ["GET", "POST", "OPTIONS"] });
       }
       cb(null, {
@@ -89,7 +89,7 @@ export default fp(async (fastify: FastifyInstance, opts) => {
   // One line per response with the route pattern, never the actual URL, so
   // visitor page URLs and OAuth codes stay out of the log. Ingest and health
   // are the noise, and carry the visitor data, so they are skipped.
-  const QUIET = new Set(["/api/v1/track", "/health", "/health/ready", "/api/health", "/api/health/ready"]);
+  const QUIET = new Set(["/api/v1/track", "/api/v1/track/session", "/health", "/health/ready", "/api/health", "/api/health/ready"]);
   fastify.addHook("onResponse", async (request, reply) => {
     const route = request.routeOptions?.url ?? "unmatched";
     if (QUIET.has(route)) return;

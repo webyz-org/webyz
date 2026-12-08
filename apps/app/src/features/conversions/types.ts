@@ -60,8 +60,19 @@ export type GoalDetailResponse = {
     total_visitors: number;
     conversion_rate: number;
   };
+  /** The goal's money, for an event goal on a site that records revenue. */
+  revenue?: {
+    currency: string;
+    revenue: number;
+    orders: number;
+    average_order: number;
+    refunds: number;
+    unconverted: number;
+    /** Net revenue per bucket, aligned with `trend.labels`. */
+    plot: number[];
+  };
   trend: { labels: string[]; plot: number[]; interval: string };
-  sources: Array<{ name: string; visitors: number; percentage: number }>;
-  devices: Array<{ name: string; visitors: number; percentage: number }>;
-  countries: Array<{ name: string; visitors: number; percentage: number }>;
+  sources: Array<{ name: string; visitors: number; percentage: number; revenue?: number }>;
+  devices: Array<{ name: string; visitors: number; percentage: number; revenue?: number }>;
+  countries: Array<{ name: string; visitors: number; percentage: number; revenue?: number }>;
 };

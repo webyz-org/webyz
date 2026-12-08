@@ -69,6 +69,9 @@ export const GRAPH_METRICS = [
   "views_per_visit",
   "bounce_rate",
   "visit_duration",
+  // Plots zeros and is hidden unless the site records revenue (the response
+  // then carries a currency).
+  "revenue",
 ] as const;
 
 export type GraphMetric = (typeof GRAPH_METRICS)[number];

@@ -174,7 +174,7 @@ export default function SharedDashboardPage() {
     );
   }
 
-  const scope = { siteId: site.id, period, from, to, filters };
+  const scope = { siteId: site.id, period, from, to, filters, currency: site.currency };
 
   const controls = (
     <>

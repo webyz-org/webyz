@@ -1,9 +1,10 @@
-import { formatCount } from "../lib/format";
+import { formatAmount, formatCount } from "../lib/format";
 
 export type BreakdownListRow = {
   name: string;
   visitors: number;
   percentage: number;
+  revenue?: number;
 };
 
 /** Name + visitors + percentage bar, the same shape as the dashboard lists. */
@@ -11,10 +12,13 @@ export default function BreakdownList({
   rows,
   isLoading,
   formatName,
+  currency,
 }: {
   rows?: BreakdownListRow[];
   isLoading: boolean;
   formatName?: (name: string) => React.ReactNode;
+  /** Set to show each row's revenue beside its visitors. */
+  currency?: string;
 }) {
   if (isLoading && !rows) {
     return (
@@ -43,7 +47,10 @@ export default function BreakdownList({
             <span className="truncate">
               {formatName ? formatName(row.name) : row.name}
             </span>
-            <span className="tabular-nums text-text-secondary">
+            <span className="flex shrink-0 items-baseline gap-3 tabular-nums text-text-secondary">
+              {currency && row.revenue !== undefined && (
+                <span className="text-text-primary">{formatAmount(row.revenue, currency)}</span>
+              )}
               {formatCount(row.visitors)}
             </span>
           </div>

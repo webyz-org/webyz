@@ -49,6 +49,14 @@ export const updateWebsiteBodySchema = {
       minLength: 2,
       maxLength: 64,
     },
+    // Revenue: the ISO 4217 reporting currency, and whether a shared
+    // dashboard shows money (core/revenue).
+    currency: {
+      type: "string",
+      minLength: 3,
+      maxLength: 3,
+    },
+    revenuePublic: { type: "boolean" },
   },
 
   additionalProperties: false,

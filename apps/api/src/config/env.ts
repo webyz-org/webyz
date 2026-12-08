@@ -147,6 +147,16 @@ export const REFERRER_SPAM_LISTS = listEnv(process.env.REFERRER_SPAM_LISTS, [
 ]);
 
 /**
+ * Exchange rate sources for revenue (core/revenue/rates-updater.ts), fetched
+ * daily, earlier entries preferred. Default: the European Central Bank's
+ * reference rates, which need no key. `off` freezes the table built into the
+ * release; empty means the default (config/list-env.ts).
+ */
+export const EXCHANGE_RATE_URLS = listEnv(process.env.EXCHANGE_RATE_URLS, [
+  "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
+]);
+
+/**
  * Behavioural filter (core/bots/clusters.ts): flag and drop groups of
  * traffic that behave like a browser farm. `off` disables both the detection
  * job and the ingest check.

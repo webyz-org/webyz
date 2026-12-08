@@ -4,6 +4,7 @@ import { Ajv } from "ajv";
 import {
   handleTrackerPost,
   handleTrackingGet,
+  handleTrackerSession,
 } from "../../controllers/tracker.controller.js";
 import { trackingSchema } from "../../schemas/tracking.schema.js";
 
@@ -39,5 +40,21 @@ export default async function trackerRoutes(fastify: FastifyInstance) {
     "/track",
     { config: noLimit, attachValidation: true, schema: { querystring: trackingSchema } },
     handleTrackingGet,
+  );
+
+  // The visit's id for a checkout to carry (docs/tracker.md, Revenue).
+  fastify.get(
+    "/track/session",
+    {
+      config: noLimit,
+      schema: {
+        querystring: {
+          type: "object",
+          properties: { sid: { type: "string", minLength: 1, maxLength: 64 } },
+          required: ["sid"],
+        },
+      },
+    },
+    handleTrackerSession,
   );
 }

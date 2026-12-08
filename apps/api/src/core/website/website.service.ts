@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { normalizeCurrency } from "../revenue/parse.js";
 
 import { AppContext } from "../../lib/context.js";
 import { badRequest, conflict, notFound } from "../../errors/http-errors.js";
@@ -21,6 +22,10 @@ export interface UpdateWebsiteInput {
   name?: string;
   domain?: string;
   timezone?: string;
+  /** ISO 4217 reporting currency for revenue. */
+  currency?: string;
+  /** Whether a shared dashboard shows revenue. */
+  revenuePublic?: boolean;
 }
 
 /** Strip scheme, www, path and port so "https://www.a.com/x" becomes "a.com". */
@@ -209,6 +214,16 @@ export const updateWebsite = async (
     data.timezone = timezone;
   }
 
+  // Changing the currency rewrites nothing: stored amounts keep the currency
+  // they were converted to and reads convert them (db/clickhouse/revenue.ts).
+  if (input.currency !== undefined) {
+    const currency = normalizeCurrency(input.currency);
+    if (!currency) throw badRequest(`"${input.currency}" is not an ISO 4217 currency code`);
+    data.currency = currency;
+  }
+
+  if (input.revenuePublic !== undefined) data.revenuePublic = input.revenuePublic;
+
   if (input.domain !== undefined) {
     const domain = normalizeDomain(input.domain);
     if (!DOMAIN_PATTERN.test(domain)) {
@@ -291,7 +306,7 @@ export const getWebsiteBySlug = async (
 ) => {
   const website = await prisma.website.findFirst({
     where: { publicSlug: slug, isPublic: true },
-    select: { id: true, name: true, domain: true, timezone: true, sharePasswordHash: true },
+    select: { id: true, name: true, domain: true, timezone: true, currency: true, sharePasswordHash: true },
   });
 
   if (!website) throw notFound("Shared dashboard not found");

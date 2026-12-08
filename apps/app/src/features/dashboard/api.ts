@@ -31,6 +31,11 @@ export type AnalyticsScope = {
   to?: string;
   /** Drill-down filters; sent as `f.<key>` params on every scoped call. */
   filters?: Record<string, string>;
+  /**
+   * The site's reporting currency, for formatting revenue. Not sent and not
+   * part of any cache key: the server decides the currency, this only prints it.
+   */
+  currency?: string;
 };
 
 const scopeParams = (scope: AnalyticsScope) => ({

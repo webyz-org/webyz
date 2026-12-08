@@ -11,6 +11,7 @@ import {
   buildSessionFilters,
   type FilterOperator,
 } from "./filters.js";
+import { REVENUE_SQL, revenueParams, revenueRowsSql, roundMoney, type RevenueScope } from "./revenue.js";
 import { importedGroupSql, importedVisitorsSql, importedWhere, type ImportedRead } from "./imported.js";
 
 /**
@@ -335,6 +336,105 @@ export const sessionBreakdown = async (
   });
 
   return result.json<BreakdownRow>();
+};
+
+/**
+ * Revenue per value of a session dimension, for the rows a breakdown page
+ * already holds ("how much did visits from Google bring in").
+ *
+ * A separate query on purpose: `sessionBreakdown` pages and merges imported
+ * days, and revenue is neither paged nor imported. The sessions are the same
+ * ones, under the same filters and restrictions; each is credited with the
+ * revenue of its own events, so attribution follows the visit's first-touch
+ * source like every other column. A visit belongs to the window it started
+ * in and never crosses UTC midnight, so its events are read up to a day past
+ * the window's end.
+ */
+export const sessionRevenueByDimension = async (
+  clickhouse: ClickHouseClient,
+  input: Omit<BreakdownInput, "pagination" | "imported"> & { names: string[] },
+  scope: RevenueScope,
+): Promise<Map<string, number>> => {
+  const spec = DIMENSIONS[input.dimension];
+  if (!spec || input.names.length === 0) return new Map();
+
+  const query_params: Record<string, unknown> = {
+    websiteId: input.websiteId,
+    from: input.from,
+    to: input.to,
+    names: input.names,
+  };
+  revenueParams(scope, query_params);
+
+  const built = buildSessionFilters(input.filters ?? {}, query_params);
+  const neededColumns = new Set<string>([...spec.columns, ...built.columns]);
+  const dedupColumns = [...neededColumns].map((col) => `argMax(${col}, updated_at) AS ${col}`).join(",\n        ");
+
+  let restriction = "";
+  const sessionRestriction = (matcher: string) => `
+        AND session_id IN (
+          SELECT DISTINCT session_id
+          FROM events
+          WHERE website_id = {websiteId:String}
+            AND ${matcher}
+            AND timestamp >= fromUnixTimestamp({from:UInt32})
+            AND timestamp <  fromUnixTimestamp({to:UInt32})
+        )`;
+  if (input.pagePath) {
+    query_params.pagePath = input.pagePath;
+    restriction = sessionRestriction(`event_type = 'pageview' AND url_path = {pagePath:String}`);
+  } else if (input.conversion?.eventName) {
+    query_params.goalEvent = input.conversion.eventName;
+    restriction = sessionRestriction(`event_type = 'event' AND event_name = {goalEvent:String}`);
+  } else if (input.conversion?.pagePath) {
+    query_params.goalPage = input.conversion.pagePath;
+    restriction = sessionRestriction(`event_type = 'pageview' AND url_path = {goalPage:String}`);
+  }
+  restriction += built.pageRestriction;
+
+  const where = [...built.clauses, `${spec.expr} IN ({names:Array(String)})`].join(" AND ");
+  // Under a goal restriction the money is that goal's, not everything the
+  // converting visits spent.
+  const eventClause = input.conversion?.eventName ? " AND event_name = {goalEvent:String}" : "";
+
+  // With a provider connected, a payment belongs to the window it was made
+  // in and its visit can be months older (a renewal, a converted trial), so
+  // the visit is looked up by id alone. Without one, as before: a visit
+  // belongs to the window it started in.
+  const sessionWindow = scope.payments
+    ? ""
+    : `
+          AND start_time >= fromUnixTimestamp({from:UInt32})
+          AND start_time <  fromUnixTimestamp({to:UInt32})`;
+
+  const result = await clickhouse.query({
+    query: `
+      WITH paid AS (
+        SELECT session_id, sum(${REVENUE_SQL}) AS value
+        FROM ${revenueRowsSql(scope, scope.payments ? undefined : "fromUnixTimestamp({to:UInt32}) + INTERVAL 1 DAY")}
+        WHERE session_id != ''${eventClause}
+        GROUP BY session_id
+      ),
+      deduped AS (
+        SELECT
+          session_id,
+          ${dedupColumns}
+        FROM sessions
+        WHERE website_id = {websiteId:String}${sessionWindow}
+          AND session_id IN (SELECT session_id FROM paid)${restriction}
+        GROUP BY session_id
+      )
+      SELECT ${spec.expr} AS name, sum(paid.value) AS revenue
+      FROM deduped
+      INNER JOIN paid ON paid.session_id = deduped.session_id
+      WHERE ${where}
+      GROUP BY name
+    `,
+    query_params,
+    format: "JSONEachRow",
+  });
+  const rows = await result.json<{ name: string; revenue: string }>();
+  return new Map(rows.map((row) => [row.name, roundMoney(row.revenue)]));
 };
 
 /**

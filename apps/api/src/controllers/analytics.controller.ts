@@ -1,4 +1,7 @@
 import { FastifyReply, FastifyRequest } from "fastify";
+import { revenueMeta, revenueScopeFor } from "../core/revenue/scope.js";
+import { getRevenueSummary } from "../core/revenue/summary.service.js";
+import { getRevenueGraph } from "../core/revenue/graph.service.js";
 
 import { sendResponse } from "../http/helper/send-response.js";
 import { normalizePagination } from "../http/normalize/pagination.js";
@@ -152,6 +155,10 @@ const importedMeta = (applied: ImportedApplied, dimension: string | null) => {
   return status ? { imported: status } : {};
 };
 
+/** The request's revenue scope: null when the site has none or the viewer may not see it. */
+const requestRevenue = (request: FastifyRequest) =>
+  revenueScopeFor(request.ctx, request.website, request.siteRole);
+
 /** applyImported for the request's own window, the common case. */
 const importedForWindow = async (
   request: FastifyRequest,
@@ -172,6 +179,9 @@ export const breakdownController =
     const range = await resolveWindow(request);
     const filters = await requestFilters(request);
     const imported = await importedForWindow(request, range, filters);
+    // Only the wider views show the column, so the summary card does not pay
+    // for the extra query.
+    const revenue = query.detailed === "true" ? await requestRevenue(request) : null;
 
     const data = await getBreakdown(request.ctx, {
       websiteId: request.website.id,
@@ -183,10 +193,11 @@ export const breakdownController =
       detailed: query.detailed === "true",
       filters,
       imported: imported.context,
+      revenue,
     });
 
     return sendResponse(reply, data.results, {
-      meta: { ...data.meta, ...retentionMeta(range), ...importedMeta(imported, dimension) },
+      meta: { ...data.meta, ...retentionMeta(range), ...importedMeta(imported, dimension), ...revenueMeta(revenue) },
     });
   };
 
@@ -219,12 +230,45 @@ export const getTopStatsController = async (
     imported: { current: current.context, comparison: comparison.context },
   });
 
+  // Revenue rides along as a seventh stat and a summary, only for a site
+  // that records it and a viewer allowed to see it (core/revenue/scope.ts).
+  const scope = stats ? await requestRevenue(request) : null;
+  const visitorStat = stats?.find((stat) => stat.graph_metric === "visitors");
+  const revenue = scope
+    ? await getRevenueSummary(
+        request.ctx,
+        {
+          websiteId: request.website.id,
+          from: range.from,
+          to: range.to,
+          compareFrom,
+          compareTo,
+          filters,
+          visitors: { current: visitorStat?.value ?? 0, previous: visitorStat?.comparison_value ?? 0 },
+        },
+        scope,
+      )
+    : null;
+
   return sendResponse(reply, {
     from: range.from,
     to: range.to,
     comparing_from: compareFrom,
     comparing_to: compareTo,
-    top_stats: stats,
+    top_stats:
+      stats && revenue
+        ? [
+            ...stats,
+            {
+              name: "Revenue",
+              value: revenue.revenue,
+              comparison_value: revenue.previous.revenue,
+              change: revenue.change,
+              graph_metric: "revenue",
+            },
+          ]
+        : stats,
+    ...(revenue && { revenue }),
   }, { meta: { ...retentionMeta(range), ...importedMeta(current.context || current.off ? current : comparison, null) } });
 };
 
@@ -237,6 +281,24 @@ export const getMainGraphController = async (
 
   const filters = await requestFilters(request);
   const imported = await importedForWindow(request, range, filters);
+
+  // Revenue is read from events, has no imported history and is refused to a
+  // viewer who may not see money: a null scope plots zeros.
+  if (query.metric === "revenue") {
+    const data = await getRevenueGraph(
+      request.ctx,
+      {
+        websiteId: request.website.id,
+        from: range.from,
+        to: range.to,
+        interval: query.interval || "hour",
+        timezone: request.website.timezone,
+        filters,
+      },
+      await requestRevenue(request),
+    );
+    return sendResponse(reply, data, { meta: retentionMeta(range) });
+  }
 
   const data = await getMainGraph(request.ctx, {
     websiteId: request.website.id,
@@ -267,6 +329,7 @@ export const getConversionsController = async (
   const range = await resolveWindow(request);
   const filters = await requestFilters(request);
   const imported = await importedForWindow(request, range, filters);
+  const revenue = await requestRevenue(request);
 
   const data = await getConversions(request.ctx, {
     websiteId: request.website.id,
@@ -274,10 +337,11 @@ export const getConversionsController = async (
     to: range.to,
     filters,
     imported: imported.context,
+    revenue,
   });
 
   return sendResponse(reply, data.results, {
-    meta: { ...data.meta, ...retentionMeta(range), ...importedMeta(imported, "event") },
+    meta: { ...data.meta, ...retentionMeta(range), ...importedMeta(imported, "event"), ...revenueMeta(revenue) },
   });
 };
 
@@ -314,6 +378,7 @@ export const exportController = async (request: FastifyRequest, reply: FastifyRe
     timezone: request.website.timezone,
     filters,
     imported: imported.context,
+    revenue: await requestRevenue(request),
   });
 
   const site = request.website;
@@ -693,6 +758,7 @@ export const getCustomEventsController = async (
 
   const filters = await requestFilters(request);
   const imported = await importedForWindow(request, range, filters);
+  const revenue = await requestRevenue(request);
 
   const data = await getCustomEvents(request.ctx, {
     websiteId: request.website.id,
@@ -701,9 +767,12 @@ export const getCustomEventsController = async (
     limit,
     filters,
     imported: imported.context,
+    revenue,
   });
 
-  return sendResponse(reply, data.results, { meta: { ...retentionMeta(range), ...importedMeta(imported, "event") } });
+  return sendResponse(reply, data.results, {
+    meta: { ...retentionMeta(range), ...importedMeta(imported, "event"), ...revenueMeta(revenue) },
+  });
 };
 
 /**

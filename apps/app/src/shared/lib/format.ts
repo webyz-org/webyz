@@ -49,6 +49,27 @@ export const formatMoney = (cents: number, currency = "USD"): string => {
   }).format(amount);
 };
 
+/**
+ * A revenue amount in its currency's main unit: "$1,240", "$49.99", "₹12.4K".
+ * Compact from ten thousand up, where the cents stop mattering and the tile
+ * must not wrap. An unknown code falls back to "1,240 XXX".
+ */
+export const formatAmount = (value: number, currency = "USD"): string => {
+  const amount = Number.isFinite(value) ? value : 0;
+  const compact = Math.abs(amount) >= 10_000;
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      ...(compact
+        ? { notation: "compact", maximumFractionDigits: 1 }
+        : { minimumFractionDigits: amount % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }),
+    }).format(amount);
+  } catch {
+    return `${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`;
+  }
+};
+
 const REGION_NAMES =
   typeof Intl !== "undefined" && "DisplayNames" in Intl
     ? new Intl.DisplayNames(["en"], { type: "region" })

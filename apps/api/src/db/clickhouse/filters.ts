@@ -390,6 +390,13 @@ export const buildEventsSessionRestriction = (
   filters: AnalyticsFilters | undefined,
   queryParams: Record<string, unknown>,
   time: TimeExprs = UNIX_TIME_EXPRS,
+  /**
+   * A subquery of session ids to admit besides the ones that overlap the
+   * window. Revenue passes the sessions its payments point at: a renewal in
+   * this window is credited to a visit from months ago, and a filter must
+   * still be able to match that visit.
+   */
+  alsoSessions?: string,
 ): string => {
   const built = buildSessionFilters(filters, queryParams, time);
   if (!built.clauses.length && !built.pageRestriction) return "";
@@ -409,8 +416,8 @@ export const buildEventsSessionRestriction = (
               session_id${dedupColumns ? `,\n              ${dedupColumns}` : ""}
             FROM sessions
             WHERE website_id = {websiteId:String}
-              AND start_time < ${time.toExpr}
-              AND end_time >= ${time.fromExpr}${built.pageRestriction}
+              AND ${alsoSessions ? "(" : ""}start_time < ${time.toExpr}
+              AND end_time >= ${time.fromExpr}${alsoSessions ? ` OR session_id IN (${alsoSessions}))` : ""}${built.pageRestriction}
             GROUP BY session_id
           ) ${where}
         )`;

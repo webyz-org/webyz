@@ -11,7 +11,7 @@ import {
 import { useFilters } from "../filters";
 import type { AnalyticsScope } from "../api";
 import type { Column, TabConfig } from "../types";
-import { formatCount, formatPercent } from "../../../shared/lib/format";
+import { formatAmount, formatCount, formatPercent } from "../../../shared/lib/format";
 
 type Row = {
   name: string;
@@ -19,6 +19,7 @@ type Row = {
   percentage: number;
   completions: number;
   conversion_rate?: number;
+  revenue?: number | null;
 };
 
 /**
@@ -65,6 +66,7 @@ export default function ConversionCard({
     completions: c.completions,
     conversion_rate: c.conversion_rate,
     percentage: c.conversion_rate,
+    revenue: c.revenue,
   }));
 
   const eventRows: Row[] = (customEvents.data ?? []).map((e) => ({
@@ -72,7 +74,22 @@ export default function ConversionCard({
     visitors: e.visitors,
     completions: e.completions,
     percentage: e.percentage,
+    revenue: e.revenue,
   }));
+
+  // Shown when the API sent revenue at all (the site records it and this
+  // viewer may see it); a page goal or an event without money reads "-".
+  const revenueColumn = (rows: Row[]): Column<Row>[] =>
+    rows.some((row) => row.revenue !== undefined)
+      ? [
+          {
+            key: "revenue",
+            label: "Revenue",
+            className: "w-24 text-right",
+            render: (row) => (row.revenue ? formatAmount(row.revenue, scope.currency) : "-"),
+          },
+        ]
+      : [];
 
   // Without a chosen key the tab lists the keys themselves, so the person
   // sees what the event carries before picking one.
@@ -106,6 +123,7 @@ export default function ConversionCard({
       className: "w-20 text-right",
       render: (row) => formatPercent(row.conversion_rate ?? 0),
     },
+    ...revenueColumn(goalRows),
   ];
 
   const eventColumns: Column<Row>[] = [
@@ -127,6 +145,7 @@ export default function ConversionCard({
       className: "w-20 text-right",
       render: (row) => formatCount(row.completions),
     },
+    ...revenueColumn(eventRows),
   ];
 
   const propertyColumns: Column<Row>[] = [

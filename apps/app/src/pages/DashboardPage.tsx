@@ -101,7 +101,7 @@ export default function DashboardPage() {
     );
   }
 
-  const scope = { siteId: site.id, period, from, to, filters };
+  const scope = { siteId: site.id, period, from, to, filters, currency: site.currency };
   const base = `/sites/${site.domain}`;
 
   return (

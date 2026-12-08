@@ -25,7 +25,7 @@ import {
   formatAxisLabel,
   formatBucketTitle,
 } from "../labels";
-import { formatDuration } from "../../../shared/lib/format";
+import { formatAmount, formatDuration } from "../../../shared/lib/format";
 import { useTheme } from "../../../shared/lib/theme";
 import { INTERVAL_LABELS, type GraphInterval } from "../../../config/periods";
 import {
@@ -47,8 +47,10 @@ ChartJS.register(
 
 ChartJS.defaults.font.family = "'DM Sans', sans-serif";
 
-const formatMetricValue = (metric: GraphMetric, value: number) => {
+const formatMetricValue = (metric: GraphMetric, value: number, currency?: string) => {
   switch (metric) {
+    case "revenue":
+      return formatAmount(value, currency);
     case "bounce_rate":
       return `${value}%`;
     case "visit_duration":
@@ -249,7 +251,7 @@ export default function MainGraph({
         .map((m) =>
           tooltipRow(
             SHORT_METRIC_LABELS[m],
-            formatMetricValue(m, series[m]!.plot[i]),
+            formatMetricValue(m, series[m]!.plot[i], series[m]!.currency),
             m === metric,
           ),
         ),
@@ -295,7 +297,9 @@ export default function MainGraph({
           maxTicksLimit: 5,
           padding: 10,
           callback: (value) =>
-            metric === "bounce_rate"
+            metric === "revenue" && typeof value === "number"
+              ? formatAmount(value, series.revenue?.currency)
+              : metric === "bounce_rate"
               ? `${value}%`
               : typeof value === "number" && value >= 1000
                 ? `${(value / 1000).toFixed(value % 1000 === 0 ? 0 : 1)}k`
@@ -334,7 +338,10 @@ export default function MainGraph({
           <HeaderSelect
             label="Metric"
             value={metric}
-            options={GRAPH_METRICS.map((m) => ({
+            options={GRAPH_METRICS.filter(
+              // Revenue is offered only where there is revenue to plot.
+              (m) => m !== "revenue" || Boolean(series.revenue?.currency),
+            ).map((m) => ({
               value: m,
               label: SHORT_METRIC_LABELS[m],
             }))}

@@ -15,6 +15,10 @@ export type Website = {
   hasPassword: boolean;
   /** The signed-in user's relationship to the site. Owners see everything; admins everything but deletion; viewers read only. */
   role: "owner" | "admin" | "viewer";
+  /** ISO 4217 code revenue is reported in. */
+  currency: string;
+  /** Whether the shared dashboard shows revenue. */
+  revenuePublic: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -24,6 +28,7 @@ export type SharedWebsite = {
   name: string;
   domain: string;
   timezone: string;
+  currency: string;
   /** The page must unlock with a password before analytics reads succeed. */
   hasPassword: boolean;
 };

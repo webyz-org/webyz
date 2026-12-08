@@ -153,6 +153,12 @@ model Website {
   // alone opens it. Cleared whenever sharing is turned off.
   sharePasswordHash String? @map("share_password_hash")
 
+  // Revenue (core/revenue). `currency` is the ISO 4217 code every amount is
+  // reported in; an event in another currency is converted when it arrives.
+  // Money is not shown on a shared dashboard unless the owner says so.
+  currency      String  @default("USD")
+  revenuePublic Boolean @default(false) @map("revenue_public")
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -168,10 +174,44 @@ model Website {
   invitations   WebsiteInvitation[]
   imports       SiteImport[]
   exports       SiteExport[]
+  revenueConnections RevenueConnection[]
 
   @@index([userId])
   @@index([isBlocked])
   @@map("websites")
+}
+
+/// A site's connection to a payment provider (core/revenue/providers): the
+/// key it reads payments with, encrypted, and how far the sync has got.
+model RevenueConnection {
+  id        String @id @default(uuid())
+  websiteId String @map("website_id")
+
+  /// "stripe" or "paddle".
+  provider String
+  /// The API key, AES-256-GCM under ENCRYPTION_KEY. Never returned by the API.
+  secret   String
+  /// The key's last four characters, so the owner can tell keys apart.
+  keyHint  String @map("key_hint")
+  /// What the provider calls the account, shown in settings.
+  accountLabel String @default("") @map("account_label")
+
+  /// Payments created before this instant are in ClickHouse. Null until the
+  /// first sync, which starts from the history window.
+  syncedThrough DateTime? @map("synced_through") @db.Timestamptz(6)
+  lastSyncAt    DateTime? @map("last_sync_at") @db.Timestamptz(6)
+  /// The last sync's failure, in words for the owner; null when it worked.
+  lastError     String?   @map("last_error")
+  /// Consecutive failed syncs; the job backs off on it.
+  failures      Int       @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, provider])
+  @@map("revenue_connections")
 }
 
 /// A conversion definition. Either matches a custom event by name, or a

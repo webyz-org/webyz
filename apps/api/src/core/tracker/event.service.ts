@@ -39,4 +39,5 @@ export const mapEventInputToEventData = (input: EventInput): EventData => ({
 
   metaKeys: input.meta.keys,
   metaValues: input.meta.values,
+  revenue: input.revenue,
 });

@@ -19,6 +19,9 @@ export type ResolvedSite = {
   publicSlug: string | null;
   /** bcrypt hash guarding the public dashboard; null when the link is enough. */
   sharePasswordHash: string | null;
+  /** Reporting currency for revenue, and whether a shared dashboard shows money. */
+  currency: string;
+  revenuePublic: boolean;
   /** Everyone besides the owner with access, and what they may do. */
   members: { userId: string; role: WebsiteRole }[];
 };
@@ -63,7 +66,7 @@ const siteAccessPlugin: FastifyPluginAsync = async (fastify) => {
         const site = JSON.parse(cached) as Partial<ResolvedSite>;
         // Entries written before members and share passwords existed lack
         // the fields; treat them as a miss rather than as "no members".
-        if (Array.isArray(site.members) && "sharePasswordHash" in site && "publicSlug" in site) {
+        if (Array.isArray(site.members) && "sharePasswordHash" in site && "publicSlug" in site && "currency" in site) {
           return site as ResolvedSite;
         }
       } catch {
@@ -82,6 +85,8 @@ const siteAccessPlugin: FastifyPluginAsync = async (fastify) => {
         isPublic: true,
         publicSlug: true,
         sharePasswordHash: true,
+        currency: true,
+        revenuePublic: true,
         members: { select: { userId: true, role: true } },
       },
     });

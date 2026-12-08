@@ -17,6 +17,9 @@ const browser = (
   initial: { focused?: boolean; visibility?: string; attrs?: Record<string, string> } = {},
 ) => {
   const sent: Sent[] = [];
+  /** GETs the script made, and what the session endpoint answers. */
+  const fetched: string[] = [];
+  const session: { id: string | null; fail: boolean } = { id: "visit-1", fail: false };
   const listeners: Record<string, ((e?: unknown) => void)[]> = {};
   const on = (type: string, fn: (e?: unknown) => void) => {
     (listeners[type] ??= []).push(fn);
@@ -72,7 +75,13 @@ const browser = (
       return state.scrollY;
     },
     addEventListener: on,
-    fetch: (_url: string, init: { body: string }) => {
+    fetch: (url: string, init: { body?: string }) => {
+      if (!init.body) {
+        fetched.push(url);
+        return session.fail
+          ? Promise.reject(new Error("offline"))
+          : Promise.resolve({ ok: true, json: () => Promise.resolve({ id: session.id }) });
+      }
       sent.push(JSON.parse(init.body));
       return Promise.resolve({ ok: true });
     },
@@ -98,6 +107,9 @@ const browser = (
 
   return {
     sent,
+    fetched,
+    session,
+    webyz: window.webyz as { sessionId: () => Promise<string | null> },
     fire,
     state,
     advance: (ms: number) => {
@@ -340,4 +352,18 @@ test("a file download carries the link text too", async () => {
   assert.ok(download);
   assert.equal(download.href, "https://example.com/files/guide.pdf");
   assert.equal(download.text, "Get the guide");
+});
+
+test("sessionId() asks the server for the visit's id and never rejects", async () => {
+  const b = browser({ attrs: { "data-site-id": "site 1" } });
+  await b.settle();
+  assert.equal(await b.webyz.sessionId(), "visit-1");
+  assert.deepEqual(b.fetched, ["https://api.example/track/session?sid=site%201"]);
+
+  b.session.id = null; // no open visit
+  assert.equal(await b.webyz.sessionId(), null);
+  b.session.fail = true; // the request itself failed
+  assert.equal(await b.webyz.sessionId(), null);
+  // Asking is not activity: nothing was sent to ingest for it.
+  assert.equal(b.sent.filter((s) => s.t !== "pageview").length, 0);
 });

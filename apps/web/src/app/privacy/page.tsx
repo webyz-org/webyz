@@ -97,11 +97,25 @@ export default function PrivacyPage() {
                 from known data-centre and hosting address ranges, which is how scripted browsers reach a site; that
                 check also uses the IP address in memory only.
               </p>
+              {/* core/revenue/providers: sync.service.ts toRows, types.ts SESSION_METADATA_KEY; tracker.controller handleTrackerSession */}
+              <p>
+                <strong>Purchases, when a website connects its payment provider.</strong> A website owner can connect
+                their own Stripe or Paddle account so that sales appear beside traffic. For such a website we read,
+                with a read-only key the owner gives us, each payment and refund: its amount, currency, time, the
+                provider&apos;s reference for the transaction, and a one-way hash of the provider&apos;s customer
+                reference, used only to count buyers. We do not read or store names, email addresses, postal
+                addresses or card details. The owner&apos;s checkout may pass along the random identifier of the
+                visit that led to the purchase, which the script obtains from our server on request; that visit
+                identifier ends after thirty minutes without activity and is not kept in the browser. The
+                provider&apos;s transaction reference can be tied to a buyer by the website owner or the provider,
+                not by us.
+              </p>
               <p>
                 <strong>Legal basis and your rights.</strong> The website owner is responsible for the legal basis of
-                measuring their site and for describing it in their own privacy notice. Because we hold no identifier
-                that can be tied back to a person, we are unable to find or extract a particular visitor&apos;s data;
-                requests about a specific website should go to that website&apos;s owner.
+                measuring their site and for describing it in their own privacy notice. Apart from the transaction
+                references described above, we hold no identifier that can be tied back to a person, so we are unable
+                to find or extract a particular visitor&apos;s data; requests about a specific website should go to
+                that website&apos;s owner.
               </p>
             </>
           ),

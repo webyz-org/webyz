@@ -34,6 +34,25 @@ export type BreakdownRow = {
   pageviews?: number;
   bounce_rate?: number;
   visit_duration?: number;
+  /** Net revenue of the row's visits; present only when the site records revenue. */
+  revenue?: number;
+};
+
+/** The money of the period, sent with top stats when the site records revenue. */
+export type RevenueSummary = {
+  currency: string;
+  revenue: number;
+  orders: number;
+  average_order: number;
+  per_visitor: number;
+  refunds: number;
+  buyers: number;
+  /** Revenue events left out of the total: their currency has no exchange rate. */
+  unconverted: number;
+  /** The part of `revenue` from provider payments that no visit could be credited with. */
+  unattributed: number;
+  previous: { revenue: number; orders: number; average_order: number; per_visitor: number };
+  change: number;
 };
 
 export type TopStat = {
@@ -50,6 +69,7 @@ export type TopStatsResponse = {
   comparing_from: number;
   comparing_to: number;
   top_stats: TopStat[] | null;
+  revenue?: RevenueSummary;
   /**
    * Imported history overlaps the period: "included" in these numbers, or
    * left out because a filter is applied ("excluded_filters") or on request
@@ -72,6 +92,8 @@ export type MainGraphResponse = {
   metric: string;
   interval: string;
   timezone: string;
+  /** Set on the revenue metric when the viewer may see money. */
+  currency?: string;
 };
 
 export type RealtimeResponse = {
@@ -89,6 +111,8 @@ export type Conversion = {
   visitors: number;
   completions: number;
   conversion_rate: number;
+  /** Net revenue of an event goal; null for a page goal; absent without revenue. */
+  revenue?: number | null;
 };
 
 export type CustomEvent = {
@@ -96,6 +120,7 @@ export type CustomEvent = {
   visitors: number;
   completions: number;
   percentage: number;
+  revenue?: number;
 };
 
 /** One property key of a custom event, or one value of a key. */

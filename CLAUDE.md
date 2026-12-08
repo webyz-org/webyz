@@ -347,6 +347,147 @@ and site search terms (`searchTermBreakdown`, terms read from `url_query` by
 `SEARCH_TERM_EXPR` in `filters.ts` over `SEARCH_PARAMS`), each with a filter
 (`title`, `hostname`, `search_term`).
 
+Revenue (`core/revenue/`, `db/clickhouse/revenue.ts`, built 8 Dec 2026, not
+yet deployed) is three flat properties on any custom event: `revenue` (main
+units, negative for a refund), `currency` (ISO 4217, default the site's) and
+`order_id`. Flat because the tracking schema refuses nested objects, so
+Plausible's `revenue: {amount, currency}` shape cannot be used. No goal has
+to exist first and there is no plan gate. `parse.ts` reads the amount (plain
+decimal only, non-zero, under 1e12, currency checked against
+`Intl.supportedValuesOf`); anything unreadable leaves all three keys as
+ordinary properties so the mistake is visible, never a guessed currency.
+`resolve.ts` converts to the site's reporting currency (`websites.currency`,
+passed from `checkIngestAllowed` so ingest makes no second lookup) with
+`rates.ts`: a per-euro table, `SEED_RATES` in the source until the daily
+`update-exchange-rates` job (`rates-updater.ts`, `EXCHANGE_RATE_URLS`, default
+the ECB file, also `{base, rates}` JSON) writes `geo/exchange-rates.json`.
+`events` keeps both pairs (migration 015: `revenue_source_*` as sent,
+`revenue_amount` / `revenue_currency` as converted; empty `revenue_currency`
+means no revenue). With no rate the second pair repeats the first, and
+`REVENUE_SQL` converts at read through a `transform` over today's
+multipliers, which is also why changing a site's currency rewrites nothing;
+a currency with no rate counts as zero and is reported as `unconverted`.
+`order-dedup.ts` drops a repeated order whole (Redis NX, 30 days, accepts
+when Redis is down). Reads go through `revenueScopeFor` (`scope.ts`): null,
+and so no revenue fields and no extra query, for a site that has never
+recorded revenue (cached in Redis, 5 minutes for no, a day for yes) and for a
+`public` viewer unless `websites.revenue_public`. With a scope: top stats
+append a seventh stat and a `revenue` summary (`summary.service.ts`; average
+order is over positive amounts, per visitor over the window's visitors),
+`main-graph?metric=revenue` buckets by the sale's own time
+(`graph.service.ts`), `conversions`, `custom-events` and goal detail carry
+`revenue`, and a `detailed=true` session breakdown gets `revenue` per row
+from `sessionRevenueByDimension` (a second query joining per-session revenue
+to the same deduped, filtered sessions; pages, titles and search terms have
+none). CSV exports end with `revenue_<currency>`. Dashboard: `TopStats` grows
+to seven tiles with a summary line, `formatAmount` prints money, the
+currency rides on `AnalyticsScope.currency` (not sent, not in cache keys),
+and `features/revenue/components/RevenueSettings.tsx` sits in settings under
+Goals. The demo emits `Subscription` after some signups from its own
+generator stream (`purchase:<minute>:<index>`), so no earlier session
+changed. Not built: funnel step revenue, revenue
+per page (the `PagesTable` Revenue column is still a placeholder), and
+revenue in the Plausible-format export and imports, whose format has no
+revenue columns (checked in Plausible's source at 1d89d51). Verified against
+live local Postgres, ClickHouse and Redis through HTTP; the pure logic is in
+`revenue.test.ts`.
+
+Payment provider sync (`core/revenue/providers/`, built 8 Dec 2026, not yet
+deployed). Paddle's reader ran read-only against the sandbox account on 8
+Dec 2026 and reconciled with an independent tally of the raw responses: 6
+completed transactions of 19 (draft, billed and past_due correctly left
+out), 3 approved refunds each tied to a known payment, sums equal per
+currency (USD and INR), `grand_total` present on every row. That data had no
+completed renewal, no chargeback and no `webyz_session_id`, so those three
+paths are still tested against documented shapes only. Stripe was connected
+through the dashboard with a real test-mode restricted key on 8 Dec 2026
+(Read on "Charges and Refunds", "Payment Disputes" and "Checkout Sessions",
+Stripe's own names for the permissions): the key check, the encrypted row
+and a full sync to the present all ran clean, and the reader over the
+account's whole history matched a raw tally. That account held almost
+nothing (one succeeded charge of USD 20 and three failed ones from 2022 to
+2023), so the same day two sandbox payments of INR 2,500 were made through a
+Stripe payment link carrying a real visit id as `client_reference_id`, one
+with the dispute test card, and INR 1,000 of the other refunded: the sync
+stored 2 payments, the refund and the open dispute, all four credited to
+that visit, the sums equal to a raw tally, and top stats, source and channel
+showed the net (USD 16.18 on news.ycombinator.com). Still never met real
+Stripe data: a won or lost dispute, a subscription renewal, the customer
+fallback (guest checkouts carry no customer) and pagination past one page. The sandbox API key expires every 90 days
+(the last one died on 8 Dec 2026 and took local billing with it; the
+current one, `webyz-test-2`, expires 8 Mar 2027). A site connects Stripe or Paddle by pasting a
+read-only key (`connections.service.ts`, routes
+`/websites/:siteId/revenue/connections`, owner or admin, dashboard
+`RevenueProviders.tsx` under Goals): `keyProblem` refuses the wrong kind of
+key by shape, `PaymentSource.verify()` makes the reads the sync needs, and
+the key is stored with `encryptSecret` (`core/gsc/token-crypto.ts`) in
+Postgres `revenue_connections` (`RevenueConnection`, unique per site and
+provider), returned never, only `keyHint` (last four). Production refuses to
+store one without a real `ENCRYPTION_KEY` (`canStoreKeys`), because the
+crypto module otherwise falls back to a fixed key. Polling, not webhooks:
+the ten-minute `revenue-sync` job (`sync.service.ts` `runRevenueSync`) walks
+each connection through time in 31 day windows from a year back, 4 windows a
+run, re-reading 6 hours before `syncedThrough` every time; a failure keeps
+its place, stores a ProviderError's message in `lastError` (anything else is
+"failed unexpectedly", and the log gets the error's type and frames, never
+its message, since a message can carry a request) and backs off doubling to
+a day. `runRevenueSync` takes `scope.websiteIds` and `sourceFor`; database
+tests MUST pass both. `providers/http.ts` is the only place a provider is
+called: fixed hosts, no redirects, errors reduced to a status. `stripe.ts`
+and `paddle.ts` are a pure `map*` function plus pagination over an
+injectable `HttpGet`. An amount means one thing for every provider: what
+the customer paid, after discounts, tax included, before fees (Stripe
+`charge.amount`, Paddle `grand_total` falling back to `total`); do not make
+one provider tax-exclusive, Stripe has no tax on a charge to subtract.
+Chargebacks: Stripe disputes are read 120 days back on every sync
+(`DISPUTE_LOOKBACK_DAYS`) because they are decided months after the window
+they were created in; open or lost is a negative row keyed by the dispute
+id, a won one adds a second row `<id>:won` of kind `reversal` dated by the
+dispute's `dispute_reversal` balance transaction (falling back to the day
+the dispute opened when the list carries no ledger entries; the list
+endpoint does include `balance_transactions` without an expand, seen on an
+open dispute on 8 Dec 2026, though a `dispute_reversal` entry has not been
+seen), `warning_*` and `prevented` are not rows (Stripe withdraws nothing
+for an inquiry, including one that closes at 120 days). Paddle's are
+adjustments, with `chargeback_reverse` also a `reversal`. A reversal is
+revenue but not a sale: `revenueRowsSql` carries `is_sale`, and orders,
+the average order and buyers count `is_sale` rows only; Paddle's `next` link is followed only on the key's own
+host. Rows go to ClickHouse `payments` (migration 016), not `events`, so
+billing never sees them. Reads union the two in `revenueRowsSql`
+(`db/clickhouse/revenue.ts`) when `RevenueScope.payments` is set
+(`siteHasPayments`, cached like `siteHasRevenue`): a browser event whose
+`order_id` is a payment's id or one of its `refs` (payment intent, checkout
+session) is left out, so a sale reported both ways counts once.
+Attribution is deliberately narrow: a payment gets a `session_id` only when
+the checkout carried one (`SESSION_METADATA_KEY` `webyz_session_id`, or
+Stripe `client_reference_id`) **and** that session exists for the site
+(`toRows`); a refund inherits its payment's; a Paddle renewal ignores the
+custom data it inherited; a payment still without a session inherits the
+visit of the same provider customer's first attributed payment
+(`payments.customer`, migration 017, `customerVisitor` hash; `customerVisits`
+looks it up, and its aliases must differ from the column names or ClickHouse
+refuses the query, which only a live run showed because the database test
+stubs ClickHouse); everything else is stored with no session, counted in
+totals and reported as `unattributed`. An ended session is still credited,
+so the documented pattern for trials is to store the id at signup. Because a
+payment's visit can be months older than the payment, revenue reads on a
+site with payments do not bound the session by the window:
+`sessionRevenueByDimension` cuts by the payment's time and looks the session
+up by id, and filtered totals and the graph admit `paidSessionsSql` through
+`buildEventsSessionRestriction`'s `alsoSessions`. A source with revenue but
+no visit in the period has no row to show it on (the breakdown lists the
+period's sessions). `GET .../revenue/connections` carries `attribution`
+(last 30 days: payments, attributed) for the settings card. No matching by email, time or
+amount, and no visitor id that outlives the day. The id comes from
+`webyz.sessionId()` in the tracker, which calls `GET /api/v1/track/session`
+(`currentSessionId` in `visitor-identity.ts`: read-only, never starts or
+extends a session, null when Redis is down). Disconnecting deletes the row
+and the provider's payments. Not built: webhooks, other providers (Lemon
+Squeezy, Polar, Shopify), Stripe Connect or multi-currency settlement
+detail, provider payments in `revenueByEventQuery` (they are not events, so
+goals and custom events show browser-reported revenue only). The privacy
+page gained a paragraph for this that a lawyer has not read.
+
 The live demo (`core/demo/`, `DEMO_SITE=on`, off by default; built 8 Dec
 2026, not yet deployed) is one fictional public site, "Larkspur" at
 `larkspur.example`, whose traffic is generated into the ordinary ClickHouse
@@ -466,7 +607,7 @@ Geo data lives in `apps/api/geo/`. `core/geo/geo-loader.service.ts` opens `geo/G
 Models: `User`, `Session`, `PasswordResetToken`, `ApiKey`, `DeletedAccount`, `Website`, `Goal`, `Funnel`,
 `FunnelStep`, `SearchConsoleConnection`, `SiteImport`, `Plan`, `Subscription`,
 `BillingPeriodUsage`, `UsageRecord`, `LifetimeTier`, `LifetimePurchase`,
-`UptimeMonitor`, `UptimeIncident`.
+`UptimeMonitor`, `UptimeIncident`, `RevenueConnection`.
 
 Goals (event or exact page path, XOR) are managed in site settings; funnels
 (2-8 ordered steps of the same shape) are managed on the Conversions page.
@@ -484,12 +625,13 @@ Billing model, because it drives ingest behaviour:
 
 Database `webyz_analytics`. Migrations are plain SQL in `apps/api/clickhouse/migrations/`, applied in filename order by `scripts/clickhouse/migrate.ts`, which records applied filenames in a `migrations` table. Add a new numbered file; never edit an applied one.
 
-- `events` - MergeTree, `PARTITION BY toYYYYMM(timestamp)`, `ORDER BY (website_id, timestamp, user_id, session_id)`. Custom props are the `meta.key` / `meta.value` array pair.
+- `events` - MergeTree, `PARTITION BY toYYYYMM(timestamp)`, `ORDER BY (website_id, timestamp, user_id, session_id)`. Custom props are the `meta.key` / `meta.value` array pair. Revenue columns since migration 015 (see Revenue above).
 - `sessions` - **ReplacingMergeTree(updated_at)**, `ORDER BY (website_id, session_id)`. Almost all dashboard metrics come from here, not from `events`. Because rows are versioned, queries must deduplicate: either `FROM sessions FINAL` (used by the per-dimension queries in `db/clickhouse/*.ts`) or `argMax(col, updated_at) ... GROUP BY session_id` (used by `top-stats.ts`). Forgetting this double-counts sessions.
 - `hourly_aggregates` - AggregatingMergeTree fed by `hourly_aggregates_mv` off `sessions`, holding `AggregateFunction` states for visits, pageviews, bounces, duration and `uniqCombined` visitors. Read with the matching `-Merge` combinators.
 - `engagements` - MergeTree, one row per engagement report (website, session, user, timestamp, url_path, engaged_ms, scroll_depth), migration 011 (the session columns are 010), for time-on-page and scroll depth per page.
 - `imported_stats` - MergeTree, migration 013, daily aggregates imported from Google Analytics 4 per (website, import, date, dimension, name); merged into reads, never billed (billing reads `events` only).
 - `dropped_events` - MergeTree with a 400 day TTL, one row per request the bot filters refused (website_id, timestamp, reason), migration 012; read by `GET /:siteId/filtered-traffic` and the dashboard's filtered-traffic line.
+- `payments` - ReplacingMergeTree(updated_at), `ORDER BY (website_id, provider, transaction_id)`, migration 016: one row per payment or refund read from a connected provider (session and visitor when attributed, the converted and source amount pairs like `events`, `recurring`, `refs`, and since 017 `customer`). Read with `FINAL`; never billed.
 - `uptime_checks` - MergeTree with a 400 day TTL, one row per uptime check (website_id, monitor_id, timestamp, result up / degraded / down, status_code, response_ms, error, location), migration 014; read by the Uptime page, never billed.
 - `event_data` - secondary table. (A `websites` table existed from migration 005 with nothing ever writing to it; migration 008 drops it. Site domain and timezone live in Postgres.)
 
@@ -667,7 +809,7 @@ sitemap and canonical URLs. First deployed
 
 ## Environment variables
 
-`apps/api/.env` (loaded by `dotenv` in `src/config/env.ts`): `PORT`, `NODE_ENV`, `LOG_LEVEL`, `TRUST_PROXY`, `DATABASE_URL`, `CLICKHOUSE_HOST`, `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `MAXMIND_LICENSE_KEY`, `FRONTEND_URL`, `APP_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_ENVIRONMENT`, `PADDLE_IP_ALLOWLIST`, `BOT_DATACENTER_FILTER`, `DATACENTER_IP_LISTS`, `DATACENTER_IP_ALLOWLISTS`, `REFERRER_SPAM_LISTS`, `BOT_CLUSTER_FILTER`, `BOT_LISTS_DIR`, `UPTIME_CHECKS`, `UPTIME_CANARY_URLS`.
+`apps/api/.env` (loaded by `dotenv` in `src/config/env.ts`): `PORT`, `NODE_ENV`, `LOG_LEVEL`, `TRUST_PROXY`, `DATABASE_URL`, `CLICKHOUSE_HOST`, `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `MAXMIND_LICENSE_KEY`, `FRONTEND_URL`, `APP_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_ENVIRONMENT`, `PADDLE_IP_ALLOWLIST`, `BOT_DATACENTER_FILTER`, `DATACENTER_IP_LISTS`, `DATACENTER_IP_ALLOWLISTS`, `REFERRER_SPAM_LISTS`, `BOT_CLUSTER_FILTER`, `BOT_LISTS_DIR`, `UPTIME_CHECKS`, `UPTIME_CANARY_URLS`, `EXCHANGE_RATE_URLS`.
 
 `TRUST_PROXY` decides which upstream hops may set the client address (`config/trust-proxy.ts`): a hop count such as `1` for one load balancer or reverse proxy, a comma list of addresses or CIDRs, or `false` for direct connections. It is required in production (the server refuses to boot without it) and defaults to `false` in development. Every consumer of the client address (rate-limit keys, session IP records, geo, the visitor hash) reads `request.ip`, which Fastify resolves under this setting; nothing parses `X-Forwarded-For` by hand. It was `trustProxy: true` before, which believes the leftmost forwarded value and let any client forge its address.
 

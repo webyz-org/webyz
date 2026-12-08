@@ -16,7 +16,7 @@ export const getInstallStatusApi = (siteId: string) =>
 
 export const updateWebsiteApi = (
   siteId: string,
-  data: Partial<Pick<Website, "name" | "domain" | "timezone">>,
+  data: Partial<Pick<Website, "name" | "domain" | "timezone" | "currency" | "revenuePublic">>,
 ) => patch<Website>(`/websites/${siteId}`, data);
 
 export const deleteWebsiteApi = (siteId: string) =>

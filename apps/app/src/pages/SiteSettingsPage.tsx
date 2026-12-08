@@ -16,6 +16,8 @@ import GeneralSettings from "../features/websites/components/settings/GeneralSet
 import VisibilitySettings from "../features/websites/components/settings/VisibilitySettings";
 import DangerZoneSettings from "../features/websites/components/settings/DangerZoneSettings";
 import GoalSettings from "../features/conversions/components/GoalSettings";
+import RevenueSettings from "../features/revenue/components/RevenueSettings";
+import RevenueProviders from "../features/revenue/components/RevenueProviders";
 import FunnelSettings from "../features/conversions/components/FunnelSettings";
 import SearchConsoleSettings from "../features/search-console/components/SearchConsoleSettings";
 import ImportSettings from "../features/imports/components/ImportSettings";
@@ -154,7 +156,11 @@ export default function SiteSettingsPage() {
         <div className="min-w-0 flex-1">
           {section === "general" && <GeneralSettings site={site} />}
           {section === "goals" && (
-            <GoalSettings siteId={site.id} domain={site.domain} />
+            <div className="space-y-6">
+              <GoalSettings siteId={site.id} domain={site.domain} />
+              <RevenueSettings site={site} />
+              <RevenueProviders siteId={site.id} />
+            </div>
           )}
           {section === "funnels" && (
             <FeatureGate

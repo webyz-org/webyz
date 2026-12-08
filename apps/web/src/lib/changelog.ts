@@ -47,6 +47,30 @@ export const sortItems = (items: readonly ChangeItem[]): ChangeItem[] =>
 
 export const RELEASES: Release[] = [
   {
+    slug: "revenue",
+    date: "2026-12-08",
+    title: "Revenue, next to the traffic that earned it",
+    summary: "Add an amount to any event and see what each source, campaign and country brought in.",
+    items: [
+      {
+        kind: "new",
+        text: 'Revenue tracking. Send an amount with any custom event, for example webyz.event("Purchase", { revenue: 49.99, currency: "USD", order_id: "A-1001" }), and the overview gains a Revenue tile and graph with orders, average order and revenue per visitor. Goals and custom events show what they earned, and the expanded source, campaign, country and device tables show revenue per row.',
+      },
+      {
+        kind: "new",
+        text: "One reporting currency per site. Payments in other currencies are converted at the day's rate, and the amount you sent is kept. Refunds are negative amounts, and an order id means a reloaded confirmation page is counted once.",
+      },
+      {
+        kind: "new",
+        text: "Connect Stripe or Paddle with a read-only key and every payment, renewal and refund is counted, including the ones whose confirmation page never loaded. Pass the visit's id from webyz.sessionId() into your checkout and the payment is credited to the source that brought the visitor, and so is every renewal after it. Selling with a free trial? Save the id at signup and pass it when the customer pays. The rest are shown as unattributed, never guessed.",
+      },
+      {
+        kind: "new",
+        text: "Revenue stays off shared dashboards unless you turn it on, and it is included in CSV exports.",
+      },
+    ],
+  },
+  {
     slug: "live-demo",
     date: "2026-12-07",
     title: "A live demo you can click through",

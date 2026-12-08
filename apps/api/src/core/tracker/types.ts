@@ -1,3 +1,4 @@
+import type { EventRevenue } from "../revenue/resolve.js";
 export type EventInput = {
   websiteId: string;
   sessionId: string;
@@ -45,6 +46,8 @@ export type EventInput = {
     keys: string[];
     values: string[];
   };
+  /** Set when a custom event carried a readable amount (core/revenue). */
+  revenue?: EventRevenue;
 };
 
 export type SessionUAInfo = {
@@ -128,4 +131,5 @@ export type EventData = {
   utmTerm?: string;
   metaKeys: string[];
   metaValues: string[];
+  revenue?: EventRevenue;
 };

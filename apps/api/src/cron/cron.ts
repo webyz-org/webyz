@@ -8,6 +8,8 @@ import { applyPlanChangesJob } from "./apply-plan-changes.job.js";
 import { enforceLimitsJob } from "./enforce-limits.job.js";
 import { updateGeoJob } from "./update-geo.job.js";
 import { updateBotListsJob } from "./update-bot-lists.job.js";
+import { updateExchangeRatesJob } from "./update-exchange-rates.job.js";
+import { revenueSyncJob } from "./revenue-sync.job.js";
 import { detectScriptedTrafficJob } from "./detect-scripted-traffic.job.js";
 import { purgeTokensJob } from "./purge-tokens.job.js";
 import { trialsJob } from "./trials.job.js";
@@ -120,6 +122,26 @@ const jobs = (): Job[] => [
     everyMs: DAY,
     delayMs: MINUTE,
     run: updateBotListsJob,
+    enabled: true,
+  },
+  {
+    // Daily rates for converting revenue into each site's reporting currency
+    // (core/revenue/rates.ts). The table built into the release serves until
+    // the first run.
+    name: "update-exchange-rates",
+    everyMs: DAY,
+    delayMs: 2 * MINUTE,
+    run: updateExchangeRatesJob,
+    enabled: true,
+  },
+  {
+    // Payments and refunds from connected Stripe and Paddle accounts
+    // (core/revenue/providers/sync.service.ts). Each connection keeps its own
+    // schedule and backoff; this is only how often they are looked at.
+    name: "revenue-sync",
+    everyMs: 10 * MINUTE,
+    delayMs: 70_000,
+    run: revenueSyncJob,
     enabled: true,
   },
   {

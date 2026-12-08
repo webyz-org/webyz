@@ -5,6 +5,7 @@ import { invalidateEntitlements, LIVE_STATUSES } from "../billing/entitlements/e
 import { addMonths } from "../billing/subscription/periods.js";
 import {
   DEMO_BACKFILL_DAYS,
+  DEMO_CURRENCY,
   DEMO_DOMAIN,
   DEMO_MAX_DAYS_PER_RUN,
   DEMO_NAME,
@@ -79,16 +80,22 @@ export const ensureDemoSite = async ({ prisma, redis }: Deps, opts: { domain?: s
   });
   if (planChanged) await invalidateEntitlements({ redis }, owner.id);
 
-  const existing = await prisma.website.findUnique({ where: { domain }, select: { id: true, userId: true, isPublic: true, publicSlug: true } });
+  const existing = await prisma.website.findUnique({ where: { domain }, select: { id: true, userId: true, isPublic: true, publicSlug: true, revenuePublic: true, currency: true } });
   if (existing && existing.userId !== owner.id) {
     console.error(`[demo] ${domain} belongs to another account; the demo site was not created`);
     return null;
   }
   const site = existing
-    ? existing.isPublic && existing.publicSlug === slug
+    ? existing.isPublic && existing.publicSlug === slug && existing.revenuePublic && existing.currency === DEMO_CURRENCY
       ? existing
-      : await prisma.website.update({ where: { id: existing.id }, data: { isPublic: true, publicSlug: slug, sharePasswordHash: null } })
-    : await prisma.website.create({ data: { name: DEMO_NAME, domain, timezone: "UTC", userId: owner.id, isPublic: true, publicSlug: slug } });
+      : await prisma.website.update({
+          where: { id: existing.id },
+          // The demo shows its made-up revenue, which a shared dashboard hides by default.
+          data: { isPublic: true, publicSlug: slug, sharePasswordHash: null, revenuePublic: true, currency: DEMO_CURRENCY },
+        })
+    : await prisma.website.create({
+        data: { name: DEMO_NAME, domain, timezone: "UTC", userId: owner.id, isPublic: true, publicSlug: slug, revenuePublic: true, currency: DEMO_CURRENCY },
+      });
 
   await prisma.goal.createMany({
     data: GOALS.map((goal) => ({ websiteId: site.id, name: goal.name, eventName: goal.eventName ?? null, pagePath: goal.pagePath ?? null })),

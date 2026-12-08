@@ -10,7 +10,7 @@ import {
 } from "../filters";
 import type { AnalyticsScope } from "../api";
 import type { BreakdownRow, Column, DimensionKey, TabConfig } from "../types";
-import { formatCount, formatDuration, formatPercent } from "../../../shared/lib/format";
+import { formatAmount, formatCount, formatDuration, formatPercent } from "../../../shared/lib/format";
 
 export type BreakdownTab = {
   key: string;
@@ -82,6 +82,10 @@ export default function BreakdownCard({
       }
     : undefined;
 
+  const hasRevenue = [...(summary.data?.data ?? []), ...(modal.data?.data ?? [])].some(
+    (row) => row.revenue !== undefined,
+  );
+
   const columnsFor = (
     tab: BreakdownTab,
     view: "summary" | "detailed" | "modal",
@@ -139,6 +143,17 @@ export default function BreakdownCard({
             row.bounce_rate === undefined ? "-" : formatPercent(row.bounce_rate),
         },
       );
+    }
+
+    // Revenue of the row's visits, in the wider views of a site that records
+    // it; the summary card stays visitors-only.
+    if (view !== "summary" && hasRevenue) {
+      columns.push({
+        key: "revenue",
+        label: "Revenue",
+        className: "w-24 text-right",
+        render: (row) => (row.revenue ? formatAmount(row.revenue, scope.currency) : "-"),
+      });
     }
 
     if (view === "modal") {

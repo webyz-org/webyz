@@ -95,3 +95,28 @@ test("sources land in the channels the dashboard groups them under", () => {
   const channels = new Set(rowsForWindow(SITE, NOON, NOON + 3 * 3600).sessions.map((s) => s.channel));
   for (const expected of ["Organic Search", "Direct", "Organic Social", "Paid Search", "AI Assistants"]) assert.ok(channels.has(expected), expected);
 });
+
+test("some signups pay: a Subscription follows its Signup with an amount, a plan and its own order id", () => {
+  // Paying signups are rare, so look over two days.
+  const rows = rowsForWindow(SITE, NOON - 2 * DAY, NOON).events;
+  const paid = rows.filter((event) => event.event_name === "Subscription");
+  assert.ok(paid.length > 0, "two days hold at least one paid signup");
+
+  const signups = rows.filter((event) => event.event_name === "Signup");
+  assert.ok(paid.length < signups.length, "not every signup pays");
+  for (const event of paid) {
+    assert.equal(event.revenue_currency, "USD");
+    assert.equal(event.revenue_amount, event.revenue_source_amount);
+    assert.ok(Number(event.revenue_amount) > 0);
+    assert.match(String(event.order_id), /^LK-[0-9A-F]{8}$/);
+    const signup = signups.find((s) => s.session_id === event.session_id);
+    assert.ok(signup, "paid in the session that signed up");
+    assert.ok((event.timestamp as number) > (signup!.timestamp as number));
+    const plan = (signup!["meta.value"] as string[])[0];
+    assert.deepEqual((event["meta.key"] as string[]), ["plan", "billing"]);
+    assert.equal((event["meta.value"] as string[])[0], plan);
+  }
+  assert.equal(new Set(paid.map((event) => event.order_id)).size, paid.length);
+  // Every other event carries no revenue columns at all.
+  assert.ok(rows.filter((event) => event.event_name !== "Subscription").every((event) => !("revenue_amount" in event)));
+});

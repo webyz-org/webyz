@@ -7,6 +7,7 @@ export const METRIC_LABELS: Record<GraphMetric, string> = {
   views_per_visit: "Views per visit",
   bounce_rate: "Bounce rate",
   visit_duration: "Visit duration",
+  revenue: "Revenue",
 };
 
 export const SHORT_METRIC_LABELS: Record<GraphMetric, string> = {
@@ -16,6 +17,7 @@ export const SHORT_METRIC_LABELS: Record<GraphMetric, string> = {
   views_per_visit: "Views / visit",
   bounce_rate: "Bounce rate",
   visit_duration: "Duration",
+  revenue: "Revenue",
 };
 
 const MONTHS = [

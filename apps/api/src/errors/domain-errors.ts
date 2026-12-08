@@ -193,3 +193,31 @@ export const uptimeMonitorLimit = (input: { planName: string; limit: number; use
       : `The ${input.planName} plan allows ${input.limit} uptime monitor${input.limit === 1 ? "" : "s"} across your sites. Upgrade to add more.`,
     { code: "UPTIME_MONITOR_LIMIT", statusCode: 403, details: { limit: input.limit, used: input.used } },
   );
+
+// ─── Revenue: payment provider connections ────────────────────────────────────
+
+export const revenueProviderUnknown = () =>
+  createAppError("That payment provider is not supported.", { code: "REVENUE_PROVIDER_UNKNOWN", statusCode: 400 });
+
+export const revenueKeyInvalid = (message: string) =>
+  createAppError(message, { code: "REVENUE_KEY_INVALID", statusCode: 400 });
+
+/** The provider itself refused the key or could not be reached while it was being checked. */
+export const revenueKeyRefused = (message: string, retryable: boolean) =>
+  createAppError(message, { code: retryable ? "REVENUE_PROVIDER_UNAVAILABLE" : "REVENUE_KEY_REFUSED", statusCode: retryable ? 502 : 400 });
+
+export const revenueEncryptionMissing = () =>
+  createAppError(
+    "This server cannot store a payment provider key yet: ENCRYPTION_KEY is not set. Generate one with `openssl rand -hex 32`, set it and restart.",
+    { code: "REVENUE_ENCRYPTION_KEY_MISSING", statusCode: 503 },
+  );
+
+export const revenueConnectionNotFound = () =>
+  createAppError("That provider is not connected to this site.", { code: "REVENUE_CONNECTION_NOT_FOUND", statusCode: 404 });
+
+export const revenueSyncTooSoon = (seconds: number) =>
+  createAppError(`A sync ran a moment ago. Try again in ${seconds} seconds.`, {
+    code: "REVENUE_SYNC_TOO_SOON",
+    statusCode: 429,
+    details: { retryAfterSeconds: seconds },
+  });

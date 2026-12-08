@@ -4,6 +4,8 @@ import { TrackingPayload } from "../ingest/types.js";
 import { publishTracking } from "../ingest/http/publish-tracking.js";
 import { checkIngestAllowed } from "../core/tracker/tracking.service.js";
 import { hostnameOf } from "../utils/hostname.js";
+import { currentSessionId } from "../ingest/identity/visitor-identity.js";
+import { getClientIP } from "../utils/ip.js";
 
 /** 1x1 transparent GIF for the no-JavaScript pixel fallback. */
 const PIXEL = Buffer.from(
@@ -53,7 +55,7 @@ export const handleTrackerPost = async (
     return reply.code(202).send();
   }
 
-  await publishTracking(request.body, request);
+  await publishTracking(request.body, request, { currency: usage.currency });
   return reply.code(204).send();
 };
 
@@ -66,11 +68,31 @@ export const handleTrackingGet = async (
   if (!request.validationError) {
     try {
       const usage = await checkIngestAllowed(request.ctx, request.query.sid, hostnameOf(request.query.url));
-      if (usage.allowed) await publishTracking(request.query, request);
+      if (usage.allowed) await publishTracking(request.query, request, { currency: usage.currency });
     } catch (err) {
       request.log.error({ err }, "pixel ingest failed");
     }
   }
 
   return reply.code(200).headers(PIXEL_HEADERS).send(PIXEL);
+};
+
+/**
+ * The requester's open session id on a site, for a checkout to carry
+ * (`webyz.sessionId()` in the tracker). It is the random id of a visit that
+ * ends after 30 idle minutes, handed only to the browser it belongs to: the
+ * lookup is keyed by the same address and user agent hash ingest uses, so
+ * nobody can ask for another visitor's. Nothing is written and no database
+ * is read; an unknown site simply has no session.
+ */
+export const handleTrackerSession = async (
+  request: FastifyRequest<{ Querystring: { sid: string } }>,
+  reply: FastifyReply,
+) => {
+  const id = await currentSessionId(request.ctx.redis, {
+    websiteId: request.query.sid,
+    ip: getClientIP(request),
+    userAgent: request.headers["user-agent"] || "",
+  });
+  return reply.code(200).header("Cache-Control", "no-store").send({ id });
 };

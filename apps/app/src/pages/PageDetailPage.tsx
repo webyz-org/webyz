@@ -64,7 +64,7 @@ export default function PageDetailPage() {
   const { period, from, to, setPeriod } = usePeriod();
   const path = searchParams.get("path") ?? "";
 
-  const scope = { siteId: site?.id ?? "", period, from, to };
+  const scope = { siteId: site?.id ?? "", period, from, to, currency: site?.currency };
   const detail = usePageDetail(scope, path || undefined);
 
   // Best effort: the realtime snapshot's top pages carry visitors-per-path for

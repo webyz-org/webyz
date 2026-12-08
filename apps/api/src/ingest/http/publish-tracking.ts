@@ -8,8 +8,9 @@ import { normalizeTracking } from "../normalize/normalize-tracking.js";
 export const publishTracking = async (
   payload: TrackingPayload,
   request: FastifyRequest,
+  site: { currency?: string } = {},
 ) => {
-  const normalized = await normalizeTracking(payload, request);
+  const normalized = await normalizeTracking(payload, request, site);
   if (!normalized) return;
 
   await track({ clickhouse: request.server.clickhouse, redis: request.ctx.redis }, normalized);

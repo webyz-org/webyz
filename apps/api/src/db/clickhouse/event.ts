@@ -62,6 +62,16 @@ export const insertEvent = async (
         utm_term: event.utmTerm,
         "meta.key": event.metaKeys,
         "meta.value": event.metaValues,
+        // Decimals go as strings so no digit depends on float printing.
+        ...(event.revenue
+          ? {
+              revenue_amount: event.revenue.amount.toFixed(4),
+              revenue_currency: event.revenue.currency,
+              revenue_source_amount: event.revenue.sourceAmount.toFixed(4),
+              revenue_source_currency: event.revenue.sourceCurrency,
+              order_id: event.revenue.orderId,
+            }
+          : {}),
       },
     ],
     format: "JSONEachRow",

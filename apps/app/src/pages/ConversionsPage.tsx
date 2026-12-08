@@ -22,7 +22,7 @@ import {
 } from "../features/dashboard/hooks/useDashboard";
 import { useSiteScope } from "../features/websites/hooks/useSiteScope";
 import { usePeriod } from "../shared/hooks/usePeriod";
-import { formatCount } from "../shared/lib/format";
+import { formatAmount, formatCount } from "../shared/lib/format";
 import type { FunnelMetric } from "../features/conversions/types";
 import PageHeader from "../shared/components/PageHeader";
 
@@ -52,7 +52,7 @@ export default function ConversionsPage() {
     setSearchParams(params, { replace: true });
   };
 
-  const scope = { siteId: site?.id ?? "", period, from, to };
+  const scope = { siteId: site?.id ?? "", period, from, to, currency: site?.currency };
   const conversions = useConversions(scope, tab === "goals");
 
   const funnels = useFunnels(tab === "funnels" ? site?.id : undefined);
@@ -102,6 +102,8 @@ export default function ConversionsPage() {
   }
 
   const goals = conversions.data ?? [];
+  // The API sends `revenue` only for a site that records it.
+  const showRevenue = goals.some((goal) => goal.revenue !== undefined);
   const saveError = (createFunnel.error ?? updateFunnel.error) as
     | { message?: string }
     | null;
@@ -190,6 +192,9 @@ export default function ConversionsPage() {
                       <th scope="col" className="px-4 py-3 text-right font-medium">Visitors</th>
                       <th scope="col" className="px-4 py-3 text-right font-medium">Conversions</th>
                       <th scope="col" className="px-4 py-3 text-right font-medium">CR</th>
+                      {showRevenue && (
+                        <th scope="col" className="px-4 py-3 text-right font-medium">Revenue</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -229,6 +234,11 @@ export default function ConversionsPage() {
                           <td className="px-4 py-2.5 text-right font-medium tabular-nums">
                             {goal.conversion_rate}%
                           </td>
+                          {showRevenue && (
+                            <td className="px-4 py-2.5 text-right tabular-nums">
+                              {goal.revenue ? formatAmount(goal.revenue, site?.currency) : "-"}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

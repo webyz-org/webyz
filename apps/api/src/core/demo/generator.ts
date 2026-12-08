@@ -3,6 +3,7 @@ import { DOWNLOAD_EVENT_NAME, OUTBOUND_EVENT_NAME } from "../../db/clickhouse/fi
 import { toClickHouseDateTime64 } from "../../utils/time.js";
 import {
   BROWSERS_BY_DEVICE,
+  DEMO_CURRENCY,
   DEMO_DOMAIN,
   DEVICES,
   DOWNLOADS,
@@ -11,6 +12,9 @@ import {
   OS_BY_DEVICE,
   OUTBOUND_LINKS,
   PAGES,
+  PAID_SHARE,
+  PLAN_PRICES,
+  PURCHASE_EVENT_NAME,
   SCREENS_BY_DEVICE,
   SOURCES,
   SPIKE_SOURCES,
@@ -152,6 +156,9 @@ export type DemoEvent = {
   utm: boolean;
   metaKeys: string[];
   metaValues: string[];
+  /** A paid event: the amount in USD, the demo site's reporting currency. */
+  revenue?: number;
+  orderId?: string;
 };
 
 export type DemoEngagement = { timestamp: number; path: string; engagedMs: number; scrollDepth: number };
@@ -217,7 +224,22 @@ const buildSession = (minute: number, index: number): DemoSession => {
     const half = cursor + Math.max(1, Math.floor(stay / 2));
     if (path === "/pricing" && rng() < 0.3) custom("Pricing: Toggle", half, path, { billing: rng() < 0.62 ? "yearly" : "monthly" });
     if (path === "/" && rng() < 0.11) custom("Tour Video: Play", half, path, {});
-    if (path === "/signup" && rng() < 0.15) custom("Signup", half, path, { plan: pick(rng, [["team", 55], ["solo", 30], ["company", 15]]) });
+    if (path === "/signup" && rng() < 0.15) {
+      const plan = pick(rng, [["team", 55], ["solo", 30], ["company", 15]]);
+      custom("Signup", half, path, { plan });
+      // Some signups pay on the spot. Drawn from a generator of its own, so
+      // adding revenue changed no session that existed before it.
+      const pay = rngFor(`purchase:${minute}:${index}`);
+      if (pay() < PAID_SHARE[plan]) {
+        const yearly = pay() < 0.3;
+        events.push({
+          eventId: uuid(pay), type: "event", name: PURCHASE_EVENT_NAME, timestamp: half + between(pay, 20, 90), path,
+          referrer: "", utm: false, metaKeys: ["plan", "billing"], metaValues: [plan, yearly ? "yearly" : "monthly"],
+          revenue: PLAN_PRICES[plan] * (yearly ? 10 : 1),
+          orderId: `LK-${uuid(pay).slice(0, 8).toUpperCase()}`,
+        });
+      }
+    }
     if (path === "/resources/sprint-template" && rng() < 0.34) custom(DOWNLOAD_EVENT_NAME, half, path, { href: pick(rng, DOWNLOADS) });
     if ((path.startsWith("/blog/") || path.startsWith("/docs") || path === "/integrations" || path === "/") && rng() < 0.07) {
       const link = pick(rng, OUTBOUND_LINKS);
@@ -307,6 +329,15 @@ export const rowsForWindow = (websiteId: string, after: number, until: number): 
           utm_term: "",
           "meta.key": event.metaKeys,
           "meta.value": event.metaValues,
+          ...(event.revenue
+            ? {
+                revenue_amount: event.revenue.toFixed(4),
+                revenue_currency: DEMO_CURRENCY,
+                revenue_source_amount: event.revenue.toFixed(4),
+                revenue_source_currency: DEMO_CURRENCY,
+                order_id: event.orderId ?? "",
+              }
+            : {}),
         });
       }
 

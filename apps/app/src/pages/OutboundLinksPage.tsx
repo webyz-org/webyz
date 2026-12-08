@@ -82,7 +82,7 @@ export default function OutboundLinksPage() {
       ? intervalChoice.interval
       : intervalOptions[0];
 
-  const scope = { siteId: site?.id ?? "", period, from, to, filters: wire };
+  const scope = { siteId: site?.id ?? "", period, from, to, filters: wire, currency: site?.currency };
   const summary = useOutboundSummary(scope);
   const trend = useOutboundTimeseries(scope, interval);
   const domains = useOutboundLinks(scope, "domain", { limit: LIST_LIMIT });

@@ -1,4 +1,5 @@
 import { FastifyReply, FastifyRequest } from "fastify";
+import { revenueScopeFor } from "../core/revenue/scope.js";
 
 import { sendResponse } from "../http/helper/send-response.js";
 import { resolveRetainedWindow, retentionMeta } from "../core/billing/entitlements/retention.js";
@@ -142,6 +143,7 @@ export const getGoalDetailController = async (
     from: range.from,
     to: range.to,
     timezone: website.timezone,
+    revenue: await revenueScopeFor(request.ctx, website, request.siteRole),
   });
 
   return sendResponse(reply, data);

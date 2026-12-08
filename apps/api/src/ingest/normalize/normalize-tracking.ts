@@ -16,10 +16,16 @@ import { normalizeUrlData } from "../helpers/url.js";
 import { parseUserAgent } from "../user-agent/parse-user-agent.js";
 import { normalizeGeo } from "../../core/geo/index.js";
 import { identifyVisitor } from "../identity/visitor-identity.js";
+import { parseRevenue, REVENUE_KEYS } from "../../core/revenue/parse.js";
+import { resolveRevenue } from "../../core/revenue/resolve.js";
+import { getRates } from "../../core/revenue/rates.js";
+import { claimOrder } from "../../core/revenue/order-dedup.js";
 
 export const normalizeTracking = async (
   payload: TrackingPayload,
   request: FastifyRequest,
+  /** The site's reporting currency, when the ingest check could read the site. */
+  site: { currency?: string } = {},
 ) => {
   // Extract client information
   const clientInfo = extractClientInfoFromRequest(request);
@@ -61,6 +67,15 @@ export const normalizeTracking = async (
     return drop("scripted_cluster");
   }
 
+  // Revenue (core/revenue). Read before identity so a repeated order costs
+  // nothing more; an amount that cannot be read stays an ordinary property.
+  const parsedRevenue = parseRevenue(payload);
+  const revenue = parsedRevenue ? resolveRevenue(parsedRevenue, site.currency, await getRates()) : null;
+  if (revenue?.orderId && !(await claimOrder(request.ctx.redis, payload.sid, revenue.orderId))) {
+    request.log.debug({ siteId: payload.sid }, "repeated order dropped");
+    return null;
+  }
+
   // Server time, not the client's claim. See normalize/timestamp.ts.
   const timestamp = eventTimestamp(payload.ts, new Date());
 
@@ -93,7 +108,8 @@ export const normalizeTracking = async (
       url,
       utm: normalizeUtm(payload?.url, hostname),
       geo: await normalizeGeo(clientInfo.ip),
-      meta: normalizeMeta(payload),
+      meta: normalizeMeta(payload, revenue ? REVENUE_KEYS : []),
+      revenue: revenue ?? undefined,
       client: { ip: clientInfo.ip, deviceType: clientInfo.deviceType },
       page: {
         title: payload.title || "",

@@ -17,6 +17,7 @@ import { formatBucketLabel } from "../../pages/lib/format";
 import {
   countryFlag,
   countryName,
+  formatAmount,
   formatCount,
 } from "../../../shared/lib/format";
 import { useGoalDetail } from "../hooks/useConversionsFeature";
@@ -123,6 +124,12 @@ export default function GoalDetail({
     { label: "Total conversions", value: formatCount(data?.totals.completions ?? 0) },
     { label: "Conversion rate", value: `${data?.totals.conversion_rate ?? 0}%` },
     { label: "All visitors", value: formatCount(data?.totals.total_visitors ?? 0) },
+    ...(data?.revenue
+      ? [
+          { label: "Revenue", value: formatAmount(data.revenue.revenue, data.revenue.currency) },
+          { label: "Average order", value: formatAmount(data.revenue.average_order, data.revenue.currency) },
+        ]
+      : []),
   ];
 
   return (
@@ -141,15 +148,15 @@ export default function GoalDetail({
 
       <div className="grid gap-4 md:grid-cols-3">
         <Section title="Converting sources">
-          <BreakdownList rows={data?.sources} isLoading={detail.isLoading} />
+          <BreakdownList rows={data?.sources} isLoading={detail.isLoading} currency={data?.revenue?.currency} />
         </Section>
         <Section title="Converting devices">
-          <BreakdownList rows={data?.devices} isLoading={detail.isLoading} />
+          <BreakdownList rows={data?.devices} isLoading={detail.isLoading} currency={data?.revenue?.currency} />
         </Section>
         <Section title="Converting countries">
           <BreakdownList
             rows={data?.countries}
-            isLoading={detail.isLoading}
+            isLoading={detail.isLoading} currency={data?.revenue?.currency}
             formatName={(code) => (
               <>
                 {countryFlag(code)} {countryName(code)}
