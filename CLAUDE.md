@@ -347,8 +347,8 @@ and site search terms (`searchTermBreakdown`, terms read from `url_query` by
 `SEARCH_TERM_EXPR` in `filters.ts` over `SEARCH_PARAMS`), each with a filter
 (`title`, `hostname`, `search_term`).
 
-Revenue (`core/revenue/`, `db/clickhouse/revenue.ts`, built 8 Dec 2026, not
-yet deployed) is three flat properties on any custom event: `revenue` (main
+Revenue (`core/revenue/`, `db/clickhouse/revenue.ts`, built and deployed 8 Dec 2026)
+is three flat properties on any custom event: `revenue` (main
 units, negative for a refund), `currency` (ISO 4217, default the site's) and
 `order_id`. Flat because the tracking schema refuses nested objects, so
 Plausible's `revenue: {amount, currency}` shape cannot be used. No goal has
@@ -392,8 +392,8 @@ revenue columns (checked in Plausible's source at 1d89d51). Verified against
 live local Postgres, ClickHouse and Redis through HTTP; the pure logic is in
 `revenue.test.ts`.
 
-Payment provider sync (`core/revenue/providers/`, built 8 Dec 2026, not yet
-deployed). Paddle's reader ran read-only against the sandbox account on 8
+Payment provider sync (`core/revenue/providers/`, built and deployed 8 Dec
+2026). Paddle's reader ran read-only against the sandbox account on 8
 Dec 2026 and reconciled with an independent tally of the raw responses: 6
 completed transactions of 19 (draft, billed and past_due correctly left
 out), 3 approved refunds each tied to a known payment, sums equal per
@@ -488,8 +488,8 @@ detail, provider payments in `revenueByEventQuery` (they are not events, so
 goals and custom events show browser-reported revenue only). The privacy
 page gained a paragraph for this that a lawyer has not read.
 
-The live demo (`core/demo/`, `DEMO_SITE=on`, off by default; built 8 Dec
-2026, not yet deployed) is one fictional public site, "Larkspur" at
+The live demo (`core/demo/`, `DEMO_SITE=on`, off by default; built and deployed 8 Dec
+2026) is one fictional public site, "Larkspur" at
 `larkspur.example`, whose traffic is generated into the ordinary ClickHouse
 tables and read through the ordinary API, so the demo is the real dashboard.
 `demo.config.ts` holds everything the site contains (pages, sources, goals,
